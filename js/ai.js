@@ -214,7 +214,7 @@ function buildAiSnapshot() {
 }
 
 async function askServerGemini(prompt, history = []) {
-  const model = $('ai-model-select')?.value || 'gemini-helium';
+  const model = $('ai-model-select')?.value || 'gemini-3.5-flash-lite';
   const systemInstruction = [
     '당신은 유진소닉 컬리넥스트마일 물류 운영 총괄 수석 전략 컨설턴트 AI(Gemini)입니다.',
     '단순 숫자 나열을 절대 금지하고 [현상 핵심 → 통계·현장 원인(Why) → 수익/품질 영향(So What) → 즉시 실행할 구체적 액션(Action Plan)] 구조로 깊이 있게 분석하세요.',
@@ -250,7 +250,7 @@ window.runTabAiReport = async function (tab) {
       id: 'ai-box-monthly',
       prompt: (() => {
         const t = $('monthly-ai-tone').value;
-        if (t === 'kakao') return '임원 단톡방에 바로 올릴 수 있게 핵심 실적·지연 원인·액션을 딱 5~7줄로 임팩트 있게 요약해 주세요.';
+        if (t === 'brief') return '경영진이 30초 내에 현황을 파악할 수 있도록 핵심 실적·지연 원인·우선 조치사항을 딱 5~6줄의 간결한 임원 브리핑 형식으로 요약해 주세요.';
         if (t === 'field') return '현장 소장 및 배차 관리자용으로 요일별 피크, 간선막차 지연, 용차·단회 개선 실행안을 구체적으로 작성해 주세요.';
         return '임원 보고용 월간 KPI 심층 운영 브리핑(수익성, 품질·지연 상관계수, 핵심 리스크 및 의사결정 제언)을 작성해 주세요.';
       })()
