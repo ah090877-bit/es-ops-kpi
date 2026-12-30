@@ -1,10 +1,9 @@
 /**
  * ============================================================================
- * js/ai.js — 통계 스냅샷, 서버 Gemini 프록시 호출, 마크다운 렌더러, 챗봇
+ * js/ai.js — 통계 스냅샷, 서버 Gemini 호출, 마크다운 렌더러, 챗봇
  * ============================================================================
  */
 
-// 경량 안전 마크다운 → HTML 변환기 (제목, 굵게, 코드, 인용, 목록, 표 지원)
 function renderMd(md) {
   const lines = escapeHtml(md).split('\n');
   let html = '';
@@ -88,7 +87,6 @@ function renderMd(md) {
   return html;
 }
 
-// 피어슨 상관계수 (간선막차↔지연율, 용차비중↔지연율 인과 진단용)
 function calcPearson(xs, ys) {
   if (xs.length < 3 || xs.length !== ys.length) return null;
   const n = xs.length;
@@ -105,13 +103,11 @@ function calcPearson(xs, ys) {
   return dx && dy ? Number((num / Math.sqrt(dx * dy)).toFixed(3)) : 0;
 }
 
-// 실시간 대시보드 데이터 + 통계 교차 진단 스냅샷 구성
 function buildAiSnapshot() {
   const curD = getFilteredDaily(STATE.selectedCenter, STATE.selectedYear, STATE.selectedMonth);
   const curR = getFilteredRentals(STATE.selectedCenter, STATE.selectedYear, STATE.selectedMonth);
   const m = aggregateMetrics(curD, curR);
 
-  // 전년 동기간 YoY 스냅샷
   let yoySnap = null;
   if (STATE.selectedYear && STATE.selectedYear !== 'ALL') {
     const prevYr = String(Number(STATE.selectedYear) - 1);
@@ -129,7 +125,6 @@ function buildAiSnapshot() {
     }
   }
 
-  // 요일별 패턴 & 상관계수 계산
   const dows = ['일', '월', '화', '수', '목', '금', '토'].map((d) => ({ 요일: d, box: 0, delay: 0, cnt: 0 }));
   const tMins = [], dVals = [], sVals = [], dVals2 = [];
 
@@ -218,7 +213,6 @@ function buildAiSnapshot() {
   };
 }
 
-// Apps Script 서버 프록시를 통해 Gemini API 안전 호출
 async function askServerGemini(prompt, history = []) {
   const model = $('ai-model-select')?.value || 'gemini-helium';
   const systemInstruction = [
@@ -238,7 +232,7 @@ async function askServerGemini(prompt, history = []) {
     systemInstruction
   });
 
-  if (!res.success) throw new Error(res.message || 'Gemini 호출 오류');
+  if (!res.success) throw new Error(res.message || 'AI 분석 중 오류가 발생했습니다.');
   return res;
 }
 
@@ -246,7 +240,6 @@ function setAiLoading(el, msg) {
   el.innerHTML = `<div class="flex items-center gap-2.5 py-2 text-brand-700 font-bold text-xs"><span class="flex gap-1"><span class="ai-dot"></span><span class="ai-dot"></span><span class="ai-dot"></span></span><span>${escapeHtml(msg)}</span></div>`;
 }
 
-// 각 탭 전용 원클릭 Gemini AI 리포트 작성기
 window.runTabAiReport = async function (tab) {
   const cfg = {
     overview: {
@@ -278,18 +271,17 @@ window.runTabAiReport = async function (tab) {
 
   if (!cfg) return;
   const box = $(cfg.id);
-  setAiLoading(box, '서버 Gemini가 실제 구글 시트 데이터를 심층 분석하고 있습니다...');
+  setAiLoading(box, 'Gemini AI가 운영 데이터를 심층 분석하고 있습니다...');
 
   try {
     const res = await askServerGemini(cfg.prompt);
-    box.innerHTML = `<div class="text-[10px] font-bold text-emerald-700 mb-2">✨ 응답 모델: ${escapeHtml(res.model)}${res.fallbackUsed ? ' (자동 우회)' : ''}</div>${renderMd(res.text)}`;
-    showToast('Gemini AI 리포트 작성 완료!', 'success');
+    box.innerHTML = `<div class="text-[10px] font-bold text-emerald-700 mb-2">✨ Gemini AI 분석 완료</div>${renderMd(res.text)}`;
+    showToast('AI 리포트 작성이 완료되었습니다.', 'success');
   } catch (err) {
     box.innerHTML = `<div class="text-rose-600 font-bold text-xs">⚠️ ${escapeHtml(err.message)}</div>`;
   }
 };
 
-// 일별 대장 특정 날짜 1건 정밀 진단
 window.diagnoseDayWithAi = async function (recordId) {
   const r = STATE.dailyRecords.find((x) => x.id === recordId);
   if (!r) return;
@@ -303,7 +295,6 @@ window.diagnoseDayWithAi = async function (recordId) {
   await sendChatToGemini(prompt);
 };
 
-// AI 어시스턴트 채팅 UI 및 멀티턴 대화 전송
 function appendChat(role, text, isMd = false) {
   const box = $('ai-chat-messages');
   const wrap = document.createElement('div');
@@ -340,7 +331,7 @@ async function sendChatToGemini(prompt) {
   const loader = document.createElement('div');
   loader.className = 'flex justify-start';
   loader.innerHTML =
-    '<div class="px-3.5 py-2.5 rounded-2xl bg-white border border-brand-200 text-brand-700 text-xs font-bold flex items-center gap-2"><span class="flex gap-1"><span class="ai-dot"></span><span class="ai-dot"></span><span class="ai-dot"></span></span><span>Gemini가 운영 데이터를 추론 중입니다...</span></div>';
+    '<div class="px-3.5 py-2.5 rounded-2xl bg-white border border-brand-200 text-brand-700 text-xs font-bold flex items-center gap-2"><span class="flex gap-1"><span class="ai-dot"></span><span class="ai-dot"></span><span class="ai-dot"></span></span><span>Gemini AI가 운영 데이터를 분석 중입니다...</span></div>';
   box.appendChild(loader);
   box.scrollTop = box.scrollHeight;
 
@@ -351,6 +342,6 @@ async function sendChatToGemini(prompt) {
     STATE.chatHistory.push({ role: 'user', text: prompt }, { role: 'model', text: res.text });
   } catch (err) {
     loader.remove();
-    appendChat('ai', `⚠️ 오류: ${err.message}`);
+    appendChat('ai', `⚠️ ${err.message}`);
   }
 }
