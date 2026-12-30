@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 검색엔진 노출 및 캐싱 원천 차단 -->
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>유진소닉 컬리넥스트마일 운영 KPI v2</title>
+
+  <!-- 외부 라이브러리 CDN (Tailwind, Noto Sans KR, Lucide, Chart.js, SheetJS) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Tailwind 브랜드 컬러 확장 설정 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Noto Sans KR"', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#F5F3FF',
+              100: '#EDE9FE',
+              200: '#DDD6FE',
+              400: '#A78BFA',
+              500: '#8B5CF6',
+              600: '#7C3AED',
+              700: '#5F0080',
+              800: '#4C1D95'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- 분리된 커스텀 스타일시트 -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- ======================================================================= -->
+  <!-- 1. 비공개 DB 보안 로그인 게이트 (인증 전 어떠한 운영 데이터도 미노출) -->
+  <!-- ======================================================================= -->
+  <section id="login-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-50 via-white to-slate-100">
+    <div class="w-full max-w-md card p-7 sm:p-8 shadow-xl border-brand-100">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-700 to-brand-500 text-white flex items-center justify-center shadow-md shrink-0">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <span class="text-[11px] font-bold tracking-wider text-brand-600 uppercase">EUGENE SONIC · KURLY NEXTMILE</span>
+          <h1 class="text-lg font-extrabold text-slate-900">운영 KPI 통합 대시보드 v2</h1>
+        </div>
+      </div>
+
+      <!-- Apps Script 서버 연결 상태 표시 -->
+      <div id="ping-box" class="mb-5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="ping-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="ping-text" class="font-semibold text-slate-600 truncate">비공개 DB 서버 연결 확인 중...</span>
+        </div>
+        <button type="button" id="retry-ping-btn" class="text-[11px] font-bold text-brand-600 hover:underline shrink-0">재확인</button>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-id" class="block text-xs font-bold text-slate-700 mb-1.5">관리자 아이디</label>
+          <input id="login-id" type="text" required autocomplete="username" placeholder="계정관리 시트 아이디 입력"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+        </div>
+        <div>
+          <label for="login-pw" class="block text-xs font-bold text-slate-700 mb-1.5">비밀번호</label>
+          <input id="login-pw" type="password" required autocomplete="current-password" placeholder="비밀번호 입력"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+        </div>
+        <div id="login-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+        <button type="submit" id="login-submit-btn"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 hover:from-brand-800 hover:to-brand-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>로그인 및 최신 DB 동기화</span>
+        </button>
+      </form>
+
+      <!-- 필요 시 백엔드 웹 앱 URL 변경 영역 -->
+      <div class="mt-5 pt-4 border-t border-slate-100">
+        <button type="button" id="toggle-url-btn" class="text-[11px] font-bold text-slate-500 hover:text-brand-600 flex items-center gap-1">
+          <i data-lucide="link" class="w-3.5 h-3.5"></i>
+          <span>서버(Apps Script) 웹 앱 주소 설정</span>
+        </button>
+        <div id="url-config-wrap" class="hidden mt-2.5 space-y-2">
+          <input id="gas-url-input" type="url" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-[11px] font-mono text-slate-600 focus:outline-none focus:border-brand-600" />
+          <button type="button" id="save-url-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">주소 저장 및 재확인</button>
+        </div>
+      </div>
+
+      <p class="mt-4 text-[11px] text-slate-400 leading-relaxed">
+        🔒 검색엔진 차단(noindex) 및 비공개 구글 시트 토큰 인증이 적용된 내부 전용 시스템입니다.
+      </p>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 2. 메인 애플리케이션 래퍼 -->
+  <!-- ======================================================================= -->
+  <div id="app-view" class="hidden min-h-screen flex bg-slate-50">
+    <!-- 모바일 사이드바 백드롭 -->
+    <div id="mobile-backdrop" class="fixed inset-0 z-40 bg-slate-900/40 hidden lg:hidden"></div>
+
+    <!-- 좌측 고정 사이드바 -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-700 to-brand-500 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">ES</div>
+          <div>
+            <div class="text-sm font-extrabold text-slate-900 leading-tight">유진소닉 컬리 KPI</div>
+            <div class="text-[10px] font-bold text-brand-600">Multi-Center AI v2.0</div>
+          </div>
+        </div>
+        <button type="button" id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3.5 space-y-1 overflow-y-auto text-xs">
+        <div class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">경영 · 실적 분석</div>
+        <button type="button" data-tab="overview" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="building-2" class="w-4 h-4"></i><span>전사 통합 관제</span>
+        </button>
+        <button type="button" data-tab="monthly" class="nav-btn active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>월별 KPI 리포트</span>
+        </button>
+        <button type="button" data-tab="yoy" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="git-compare-arrows" class="w-4 h-4"></i><span>전년도 비교 (YoY)</span>
+        </button>
+        <button type="button" data-tab="weekly" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="calendar-range" class="w-4 h-4"></i><span>주별 KPI 추이</span>
+        </button>
+
+        <div class="px-3 pt-4 pb-1.5 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">현장 입력 · 정산</div>
+        <button type="button" data-tab="daily" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="clipboard-edit" class="w-4 h-4"></i><span>일별 상세 · 실적 입력</span>
+        </button>
+        <button type="button" data-tab="rental" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="truck" class="w-4 h-4"></i><span>임대 · 지입 정산</span>
+        </button>
+
+        <div class="px-3 pt-4 pb-1.5 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">AI 예측 · 시뮬레이션</div>
+        <button type="button" data-tab="simulator" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span>단가 · 하불 시뮬레이터</span>
+        </button>
+      </nav>
+
+      <div class="p-3.5 border-t border-slate-100 space-y-2">
+        <button type="button" id="export-excel-btn" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span>현재 화면 엑셀 추출</span>
+        </button>
+        <div class="flex items-center justify-between px-2 pt-1">
+          <span id="sidebar-user-label" class="text-[11px] font-bold text-slate-500 truncate">-</span>
+          <button type="button" id="logout-btn" class="text-[11px] font-bold text-rose-600 hover:underline shrink-0">로그아웃</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 우측 메인 컨텐츠 영역 -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- 상단 고정 글로벌 툴바 -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2">
+            <button type="button" id="open-sidebar-btn" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
+              <i data-lucide="menu" class="w-4 h-4"></i>
+            </button>
+            <select id="global-center" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-extrabold text-slate-800 focus:outline-none focus:border-brand-600"></select>
+            <select id="global-year" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-extrabold text-slate-800 focus:outline-none focus:border-brand-600"></select>
+            <button type="button" id="open-anomaly-btn" class="hidden px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center gap-1.5 transition">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+              <span id="anomaly-badge-text">AI 이상치 0건</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="open-center-modal-btn" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="settings-2" class="w-3.5 h-3.5 text-brand-600"></i>
+              <span class="hidden sm:inline">센터·하불 설정</span>
+            </button>
+            <button type="button" id="open-ai-drawer-btn" class="px-3 py-2 rounded-xl bg-gradient-to-r from-brand-700 to-indigo-600 hover:from-brand-800 hover:to-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Gemini AI 어시스턴트</span>
+            </button>
+            <button type="button" id="sync-db-btn" class="px-3 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">DB 동기화</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 본문 컨테이너 -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-5">
+
+        <!-- ==================== TAB 1: 전사 통합 관제 ==================== -->
+        <section id="tab-overview" class="tab-panel hidden space-y-5">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">전사 멀티센터 통합 관제</h2>
+            <p id="overview-subtitle" class="text-xs text-slate-500 mt-0.5">전 센터의 계약단가·하불기준·영업순이익 및 품질 지표를 한눈에 비교합니다.</p>
+          </div>
+
+          <div id="overview-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5"></div>
+
+          <div class="card p-5 overflow-hidden">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">센터별 계약단가 · 하불기준 · 운영성과 비교표</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="py-3 px-3 text-left">센터명</th>
+                    <th class="py-3 px-2.5">운영회차</th>
+                    <th class="py-3 px-2.5 text-brand-700">계약단가(BOX)</th>
+                    <th class="py-3 px-2.5">하불 기준</th>
+                    <th class="py-3 px-2.5 text-emerald-700">박스당 마진</th>
+                    <th class="py-3 px-3">총 매출액</th>
+                    <th class="py-3 px-3 text-brand-700">영업 순이익</th>
+                    <th class="py-3 px-2.5">누적 물동량</th>
+                    <th class="py-3 px-2">생산성</th>
+                    <th class="py-3 px-2">용차 비중</th>
+                    <th class="py-3 px-2.5">평균 지연율</th>
+                    <th class="py-3 px-2.5">평균 막차/출차</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-center-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="card p-5">
+              <h3 class="text-sm font-extrabold text-slate-800 mb-1">센터별 매출액 · 영업순이익 비교</h3>
+              <p class="text-[11px] text-slate-400 mb-3">단위: 만원</p>
+              <div class="h-64"><canvas id="chart-overview-bars"></canvas></div>
+            </div>
+            <div class="card p-5">
+              <h3 class="text-sm font-extrabold text-slate-800 mb-1">월별 전사 누적 물동량(BOX) 추이</h3>
+              <p class="text-[11px] text-slate-400 mb-3">선택 연도 기준 1~12월</p>
+              <div class="h-64"><canvas id="chart-overview-trend"></canvas></div>
+            </div>
+          </div>
+
+          <!-- 전사 Gemini AI 보고서 -->
+          <div class="card p-5 bg-gradient-to-br from-brand-50/80 via-white to-sky-50/50 border-brand-200">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-700 text-white flex items-center justify-center shadow-sm"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Gemini AI 전사 경영진 전략 보고서</h3>
+                  <p class="text-[11px] text-slate-500">센터별 계약·하불 마진, 용차 효율, 지연 리스크를 교차 분석해 경영 전략을 작성합니다.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyTextById('ai-box-overview')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-600">복사</button>
+                <button type="button" onclick="runTabAiReport('overview')" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>AI 전사 보고서 작성</span>
+                </button>
+              </div>
+            </div>
+            <div id="ai-box-overview" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
+              우측의 <strong>[AI 전사 보고서 작성]</strong> 버튼을 누르면 서버 Gemini가 실제 전 센터 데이터를 분석해 임원 보고서를 작성합니다.
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: 월별 KPI 리포트 ==================== -->
+        <section id="tab-monthly" class="tab-panel space-y-5">
+          <!-- 상단 타이틀 + 원클릭 월 버튼 바 (1월~12월 + 전체) -->
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div>
+              <h2 id="monthly-title" class="text-lg font-extrabold text-slate-900">월별 KPI 요약 리포트</h2>
+              <p id="monthly-subtitle" class="text-xs text-slate-500 mt-0.5">카드를 클릭하면 일별/월별 드릴다운 추이와 AI 원인 진단을 바로 확인할 수 있습니다.</p>
+            </div>
+            <div id="month-pills-top" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+
+          <!-- 핵심 KPI 8종 카드 -->
+          <div id="monthly-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+
+          <!-- 차트 3종 -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="card p-5 lg:col-span-2">
+              <h3 class="text-sm font-extrabold text-slate-800 mb-1">물동량(BOX) 및 차량당 생산성 트렌드</h3>
+              <p class="text-[11px] text-slate-400 mb-3">막대: 출고 물동량 / 선: 차량당 생산성</p>
+              <div class="h-64"><canvas id="chart-monthly-vol"></canvas></div>
+            </div>
+            <div class="card p-5">
+              <h3 class="text-sm font-extrabold text-slate-800 mb-1">차량 투입 구조 (지입 · 직영 · 용차)</h3>
+              <p class="text-[11px] text-slate-400 mb-3">선택 기간 투입 대수 비중</p>
+              <div class="h-64"><canvas id="chart-monthly-fleet"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-1">활성 회차별 공급 비중 구조</h3>
+            <p id="monthly-round-sub" class="text-[11px] text-slate-400 mb-3">센터 설정에 활성화된 회차(1·2·3차)만 자동 반영됩니다.</p>
+            <div class="h-52"><canvas id="chart-monthly-rounds"></canvas></div>
+          </div>
+
+          <!-- Gemini AI 심층 운영 브리핑 -->
+          <div class="card p-5 bg-gradient-to-br from-brand-50/85 via-white to-indigo-50/40 border-brand-200">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-700 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Gemini AI 심층 운영 브리핑 & 지연 원인 진단</h3>
+                  <p class="text-[11px] text-slate-500">요일별 편차 · 간선막차 상관계수 · 하불마진 · 이상치를 종합 추론해 보고서를 대신 써줍니다.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="monthly-ai-tone" class="px-2.5 py-2 rounded-xl border border-brand-200 bg-white text-xs font-bold text-slate-700">
+                  <option value="executive">임원 보고용 (공식·전략)</option>
+                  <option value="field">현장 소장용 (원인·실행)</option>
+                  <option value="kakao">카톡 5줄 요약</option>
+                </select>
+                <button type="button" onclick="copyTextById('ai-box-monthly')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-600">복사</button>
+                <button type="button" onclick="runTabAiReport('monthly')" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>AI 리포트 작성</span>
+                </button>
+              </div>
+            </div>
+            <div id="ai-box-monthly" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
+              보고서 톤을 선택한 뒤 <strong>[AI 리포트 작성]</strong>을 누르면 Gemini가 현재 조회 기간의 실적을 분석해 리포트를 작성합니다. 아래 일별 기록 대장에서 특정 날짜의 <strong>✨ AI</strong> 버튼을 누르면 그날만 정밀 진단할 수 있습니다.
+            </div>
+          </div>
+
+          <!-- 월별 KPI 맨 아래: 일별 운영 상세 기록 대장 (1일~말일 오름차순 · 사진 컬럼 순서) -->
+          <div class="card p-5 overflow-hidden">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-2">
+                <span class="text-base">📋</span>
+                <div>
+                  <h3 id="monthly-daily-title" class="text-base font-extrabold text-slate-900">일별 운영 상세 기록 대장</h3>
+                  <p class="text-[11px] text-slate-500">1일~말일 오름차순 정렬 · 하단 월 합계/평균(평균 간선막차·최종출차 포함) 자동 산출</p>
+                </div>
+              </div>
+              <div id="month-pills-bottom" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead id="monthly-daily-thead" class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold"></thead>
+                <tbody id="monthly-daily-tbody" class="divide-y divide-slate-100"></tbody>
+                <tfoot id="monthly-daily-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: 전년도 비교 (YoY) ==================== -->
+        <section id="tab-yoy" class="tab-panel hidden space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">전년도 대비 성과 비교 (YoY)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">연도가 바뀌어도 연도별·월별 매출, 순이익, 물동량, 지연배송율, 출차 시간 변화를 정밀 비교합니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="yoy-base-year" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-extrabold"></select>
+              <span class="text-xs font-extrabold text-slate-400">vs</span>
+              <select id="yoy-comp-year" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-extrabold"></select>
+              <select id="yoy-mode" class="px-3 py-2 rounded-xl border border-brand-200 bg-brand-50 text-brand-700 text-xs font-bold">
+                <option value="MATCHED">동일 월 매칭 비교</option>
+                <option value="FULL">연간 전체 단순 비교</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="yoy-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5"></div>
+
+          <div class="card p-5">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-1">월별(1~12월) 물동량 전년 비교 추이</h3>
+            <p class="text-[11px] text-slate-400 mb-3">기준 연도 vs 비교 연도 출고 BOX</p>
+            <div class="h-64"><canvas id="chart-yoy-monthly"></canvas></div>
+          </div>
+
+          <div class="card p-5 overflow-hidden">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">월별 전년 대비 상세 비교표</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead id="yoy-thead" class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold"></thead>
+                <tbody id="yoy-tbody" class="divide-y divide-slate-100"></tbody>
+                <tfoot id="yoy-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="card p-5 bg-gradient-to-br from-brand-50/80 via-white to-emerald-50/40 border-brand-200">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Gemini AI 전년 대비(YoY) 성장 · 부진 요인 진단</h3>
+                  <p class="text-[11px] text-slate-500">두 연도의 월별 격차와 계절성, 출차 시간 및 수익성 구조 변화를 분석합니다.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyTextById('ai-box-yoy')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600">복사</button>
+                <button type="button" onclick="runTabAiReport('yoy')" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>AI YoY 분석</span>
+                </button>
+              </div>
+            </div>
+            <div id="ai-box-yoy" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
+              <strong>[AI YoY 분석]</strong> 버튼을 누르면 기준 연도와 비교 연도의 구조적 변화와 차기 전략을 작성합니다.
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: 주별 KPI 추이 (한국식 월별 주차) ==================== -->
+        <section id="tab-weekly" class="tab-panel hidden space-y-5">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">주별 KPI 추이 (한국식 월별 주차 · 월~일 기준)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">매월 1일부터 첫 일요일을 1주차로 집계하여 실무 주간 보고 양식에 맞췄습니다.</p>
+            </div>
+            <div id="weekly-month-pills" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+
+          <div class="card p-5">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">주차별 물동량(BOX) · 평균 지연배송율(%)</h3>
+            <div class="h-64"><canvas id="chart-weekly"></canvas></div>
+          </div>
+
+          <div class="card p-5 overflow-hidden">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">주차별 핵심 지표 요약표</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="py-3 px-3 text-left">주차 (월~일)</th>
+                    <th class="py-3 px-2">운영일</th>
+                    <th class="py-3 px-2.5">누적 BOX</th>
+                    <th class="py-3 px-2.5">전주 대비</th>
+                    <th class="py-3 px-2">총 차량</th>
+                    <th class="py-3 px-2">생산성</th>
+                    <th class="py-3 px-2">용차 비중</th>
+                    <th class="py-3 px-2">평균 막차/출차</th>
+                    <th class="py-3 px-2.5">평균 지연율</th>
+                    <th class="py-3 px-3">추정 물류매출</th>
+                  </tr>
+                </thead>
+                <tbody id="weekly-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card p-5 bg-gradient-to-br from-brand-50/80 via-white to-pink-50/40 border-brand-200">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-pink-600 text-white flex items-center justify-center shadow-sm"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Gemini AI 주간 운영 회의록 자동 작성</h3>
+                  <p class="text-[11px] text-slate-500">주차별 물동량·용차·지연 변동폭을 분석해 주간 회의 보고 초안을 작성합니다.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyTextById('ai-box-weekly')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600">복사</button>
+                <button type="button" onclick="runTabAiReport('weekly')" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>AI 주간 회의록 작성</span>
+                </button>
+              </div>
+            </div>
+            <div id="ai-box-weekly" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
+              <strong>[AI 주간 회의록 작성]</strong>을 누르면 바로 공유 가능한 주간 운영 보고서를 생성합니다.
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: 일별 상세 · 실적 입력 (시트 신규 순서) ==================== -->
+        <section id="tab-daily" class="tab-panel hidden space-y-5">
+          <div class="card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">✍️ 일일 실적 기록 및 시트 즉시 저장</h2>
+                <p class="text-[11px] text-slate-500">구글 시트 신규 컬럼 순서(총차량·지입·직영·용차·활성회차·총가구수·총BOX·최종출차·간선막차·지연율)대로 저장됩니다.</p>
+              </div>
+              <button type="button" id="reset-daily-form-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600">입력 초기화</button>
+            </div>
+
+            <form id="daily-form" class="space-y-4">
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">센터 *</label>
+                  <select id="df-center" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">운영일자 *</label>
+                  <input id="df-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-brand-700 mb-1">총차량 (자동합산)</label>
+                  <input id="df-total-veh" type="number" readonly class="w-full px-3 py-2 rounded-xl border border-brand-200 bg-brand-50/70 text-brand-800 text-xs font-extrabold tabular-nums" value="0" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">지입차</label>
+                  <input id="df-jiip" type="number" min="0" value="0" class="df-veh-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">직영</label>
+                  <input id="df-direct" type="number" min="0" value="0" class="df-veh-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">용차</label>
+                  <input id="df-spot" type="number" min="0" value="0" class="df-veh-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+                </div>
+              </div>
+
+              <!-- 동적 회차 입력칸 (선택 센터의 운영회차 1·2·3차만 표시) -->
+              <div id="df-rounds-container" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-brand-700 mb-1">총가구수 (자동합산)</label>
+                  <input id="df-total-hh" type="number" readonly class="w-full px-3 py-2 rounded-xl border border-brand-200 bg-brand-50/70 text-brand-800 text-xs font-extrabold tabular-nums" value="0" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">총BOX *</label>
+                  <input id="df-box" type="number" min="0" required value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">최종출차 (예: 3:45)</label>
+                  <input id="df-dep" type="text" placeholder="3:45" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">간선막차 (예: 2:55)</label>
+                  <input id="df-trunk" type="text" placeholder="2:55" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-rose-600 mb-1">지연배송율 (%)</label>
+                  <input id="df-delay" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+                </div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" id="save-daily-btn" class="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
+                  <i data-lucide="save" class="w-4 h-4"></i><span>구글 시트에 실적 저장</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 시트 동기화 순서 그대로 보는 일별 데이터 대장 -->
+          <div class="card p-5 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-extrabold text-slate-800">📋 구글 시트 실적대장 내역 (신규 컬럼 순서)</h3>
+              <div class="flex items-center gap-2">
+                <input id="daily-search" type="text" placeholder="날짜(예: 2026-04) 검색" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                <button type="button" id="toggle-daily-sort" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">정렬: 최신순</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead id="daily-sheet-thead" class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold"></thead>
+                <tbody id="daily-sheet-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: 임대 · 지입 정산 ==================== -->
+        <section id="tab-rental" class="tab-panel hidden space-y-5">
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">🚙 임대 · 지입 정산 내역 등록</h2>
+                <p class="text-[11px] text-slate-500">정산 항목은 자유 입력 또는 추천 목록 선택이 가능하며 최종 수익은 자동 계산됩니다.</p>
+              </div>
+              <button type="button" id="reset-rental-form-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600">초기화</button>
+            </div>
+
+            <form id="rental-form" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 items-end">
+              <input type="hidden" id="rf-id" />
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">센터 *</label>
+                <select id="rf-center" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">귀속월 *</label>
+                <input id="rf-ym" type="month" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+              </div>
+              <div class="col-span-2 sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">정산 항목 *</label>
+                <input id="rf-item" list="rental-item-presets" required placeholder="예: 1차 임대차, 지입차(번호판)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                <datalist id="rental-item-presets">
+                  <option value="1차 임대차(수동)"></option>
+                  <option value="1차 임대차(자동)"></option>
+                  <option value="1차 임대차"></option>
+                  <option value="2차 임대차"></option>
+                  <option value="3차 임대차"></option>
+                  <option value="4차 임대차"></option>
+                  <option value="지입차(번호판)"></option>
+                  <option value="기타정산금"></option>
+                </datalist>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">투입대수</label>
+                <input id="rf-count" type="number" min="0" value="0" class="rf-calc w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">임대료 단가</label>
+                <input id="rf-rent" type="number" value="0" class="rf-calc w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">지입료 단가</label>
+                <input id="rf-jiip" type="number" value="0" class="rf-calc w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">공제/오류금(±)</label>
+                <input id="rf-adj" type="number" value="0" class="rf-calc w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold tabular-nums" />
+              </div>
+
+              <div class="col-span-2 sm:col-span-4 lg:col-span-8 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div class="text-xs font-bold text-slate-600">
+                  계산된 최종 정산금액: <span id="rf-total-preview" class="text-base font-extrabold text-brand-700 tabular-nums ml-1">0원</span>
+                </div>
+                <button type="submit" id="save-rental-btn" class="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                  <i data-lucide="save" class="w-4 h-4"></i><span>정산 내역 저장</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card p-5 overflow-hidden">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">📊 월별 임대 · 지입 정산 요약표</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="py-2.5 px-3">귀속월</th>
+                    <th class="py-2.5 px-3">임대 대수</th>
+                    <th class="py-2.5 px-3">지입 대수</th>
+                    <th class="py-2.5 px-3">공제/오류금 합계</th>
+                    <th class="py-2.5 px-3 text-brand-700">월별 최종 수익</th>
+                  </tr>
+                </thead>
+                <tbody id="rental-summary-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card p-5 overflow-hidden">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">📋 정산 상세 대장</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center border-collapse whitespace-nowrap tabular-nums">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="py-2.5 px-3">센터</th>
+                    <th class="py-2.5 px-3">귀속월</th>
+                    <th class="py-2.5 px-3 text-left">정산 항목</th>
+                    <th class="py-2.5 px-2.5">대수</th>
+                    <th class="py-2.5 px-2.5">임대료(단가)</th>
+                    <th class="py-2.5 px-2.5">지입료(단가)</th>
+                    <th class="py-2.5 px-2.5">공제/오류금</th>
+                    <th class="py-2.5 px-3 text-brand-700">최종 수익</th>
+                    <th class="py-2.5 px-3">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="rental-detail-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card p-5 bg-gradient-to-br from-brand-50/80 via-white to-amber-50/40 border-brand-200">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Gemini AI 임대 · 지입 수익성 & 공제 리스크 분석</h3>
+                  <p class="text-[11px] text-slate-500">임대·지입 수익 기여도와 공제/오류금 변동 원인을 진단합니다.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyTextById('ai-box-rental')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600">복사</button>
+                <button type="button" onclick="runTabAiReport('rental')" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>AI 정산 분석</span>
+                </button>
+              </div>
+            </div>
+            <div id="ai-box-rental" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
+              <strong>[AI 정산 분석]</strong>을 클릭하면 임대·지입 수익 구조와 개선 전략을 진단합니다.
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 7: 박스단가 · 하불단가 시뮬레이터 ==================== -->
+        <section id="tab-simulator" class="tab-panel hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">박스단가 · 하불단가 수익/배차 시뮬레이터</h2>
+              <p class="text-xs text-slate-500 mt-0.5">실제 일 물동량(BOX), 컬리 계약단가, 하불율(%) 또는 하불단가(원)를 직접 입력해 월 손익과 필요 차량을 계산합니다.</p>
+            </div>
+            <button type="button" id="sim-load-center-btn" class="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-bold">현재 센터 실적으로 불러오기</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- 좌측 입력 패널 -->
+            <div class="card p-5 lg:col-span-5 space-y-4">
+              <h3 class="text-sm font-extrabold text-slate-800 border-b border-slate-100 pb-2">시뮬레이션 조건 설정</h3>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">예상 일 물동량 (BOX)</label>
+                  <input id="sim-daily-box" type="number" min="0" step="100" value="14500" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">월 운영일수 (일)</label>
+                  <input id="sim-days" type="number" min="1" max="31" value="30" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-brand-700 mb-1">컬리 계약단가 (원/BOX)</label>
+                  <input id="sim-contract" type="number" min="0" step="10" value="1070" class="sim-in w-full px-3 py-2 rounded-xl border border-brand-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">하불 기준 방식</label>
+                  <select id="sim-sub-type" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                    <option value="RATE">하불율 (%) 기준</option>
+                    <option value="UNIT">하불단가 (원/BOX) 기준</option>
+                  </select>
+                </div>
+                <div>
+                  <label id="sim-sub-label" class="block text-[11px] font-bold text-slate-600 mb-1">하불율 (%)</label>
+                  <input id="sim-sub-val" type="number" step="0.01" value="97" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">목표 차량당 생산성 (BOX)</label>
+                  <input id="sim-prod" type="number" min="50" step="5" value="190" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">월 임대·지입 고정수익 (원)</label>
+                  <input id="sim-rental-base" type="number" step="100000" value="19000000" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">용차→지입 전환 대당 수익</label>
+                  <input id="sim-conv-unit" type="number" step="10000" value="200000" class="sim-in w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold tabular-nums" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span class="text-slate-600">용차 → 지입/임대 추가 전환 대수</span>
+                  <span id="sim-conv-label" class="text-brand-700 tabular-nums">0대 (+0원)</span>
+                </div>
+                <input id="sim-conv-count" type="range" min="0" max="30" step="1" value="0" class="sim-in w-full" />
+              </div>
+
+              <button type="button" id="sim-gemini-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-brand-700 to-indigo-600 hover:from-brand-800 hover:to-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                <i data-lucide="sparkles" class="w-4 h-4"></i><span>현재 시뮬레이션 조건으로 Gemini 전략 자문 받기</span>
+              </button>
+            </div>
+
+            <!-- 우측 결과 패널 -->
+            <div class="lg:col-span-7 space-y-4">
+              <div id="sim-result-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+              <div class="card p-5">
+                <h3 class="text-sm font-extrabold text-slate-800 mb-3">현재 월평균 실적 vs 시뮬레이션 예상 비교 (만원)</h3>
+                <div class="h-56"><canvas id="chart-sim"></canvas></div>
+              </div>
+              <div id="ai-box-sim" class="hidden card p-5 bg-brand-50/60 border-brand-200 ai-md text-xs sm:text-sm text-slate-700"></div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 3. 슬라이드오버 Gemini AI 물류 경영 컨설턴트 (멀티턴 대화) -->
+  <!-- ======================================================================= -->
+  <div id="ai-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white shadow-2xl border-l border-slate-200 transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="p-4 border-b border-slate-200 bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 text-white flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-extrabold truncate">Gemini AI 물류 경영 컨설턴트</h3>
+          <p class="text-[11px] text-brand-100 truncate">실제 비공개 시트 데이터를 실시간 교차 추론합니다</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <select id="ai-model-select" class="px-2 py-1 rounded-lg bg-white/15 text-white text-[10px] font-bold border border-white/25 focus:outline-none">
+          <option value="gemini-helium" class="text-slate-900">gemini-helium</option>
+          <option value="gemini-4-hydrogen" class="text-slate-900">gemini-4-hydrogen</option>
+          <option value="gemini-3.5-flash-lite" class="text-slate-900">gemini-3.5-flash-lite</option>
+          <option value="gemini-3.8-flash" class="text-slate-900">gemini-3.8-flash</option>
+        </select>
+        <button type="button" id="ai-clear-btn" title="대화 초기화" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        <button type="button" id="close-ai-drawer-btn" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+    </div>
+
+    <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-1.5">
+      <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-white border border-brand-200 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">지연배송율 1% 넘긴 날들의 근본 원인과 개선책 짜줘</button>
+      <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-white border border-brand-200 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">센터별 계약·하불 마진 비교해서 수익 극대화 방안 제안해줘</button>
+      <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-white border border-brand-200 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">이번 달 핵심 성과 임원 카톡용 5줄로 써줘</button>
+      <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-white border border-brand-200 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">이상치 오타나 지연 급등일 점검해줘</button>
+    </div>
+
+    <div id="ai-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 text-xs sm:text-sm bg-slate-50/50"></div>
+
+    <form id="ai-chat-form" class="p-3 border-t border-slate-200 bg-white flex gap-2">
+      <input id="ai-chat-input" type="text" placeholder="제미나이에게 자유롭게 물어보세요..."
+        class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-brand-600" />
+      <button type="submit" id="ai-chat-send" class="px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1 transition">
+        <i data-lucide="send" class="w-4 h-4"></i>
+      </button>
+    </form>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 4. 모달 모음 (센터·하불 설정 / AI 이상치 / KPI 드릴다운 / 커스텀 확인창) -->
+  <!-- ======================================================================= -->
+
+  <!-- 모달 A: 센터 · 운영회차 · 하불단가 설정 -->
+  <div id="center-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">센터 · 운영회차(1·2·3차) · 하불단가 설정</h3>
+          <p class="text-xs text-slate-500 mt-0.5">저장하면 구글 시트 `센터설정`과 센터별 실적/임대 시트가 자동으로 동기화됩니다.</p>
+        </div>
+        <button type="button" onclick="closeModal('center-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5">
+        <div id="center-list-cards" class="space-y-2.5"></div>
+
+        <form id="center-form" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-xs font-extrabold text-brand-700">센터 추가 / 수정</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">센터명 *</label>
+              <input id="cf-name" type="text" required placeholder="예: 청주세종" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">컬리 계약단가 (원/BOX)</label>
+              <input id="cf-price" type="number" required value="1070" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">목표 지연율 (%)</label>
+              <input id="cf-delay" type="number" step="0.1" value="1.0" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">하불 기준 방식</label>
+              <select id="cf-sub-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                <option value="RATE">하불율 (%) 기준</option>
+                <option value="UNIT">하불단가 (원/BOX) 기준</option>
+              </select>
+            </div>
+            <div>
+              <label id="cf-sub-label" class="block text-[11px] font-bold text-slate-600 mb-1">하불율 (%) 예: 97</label>
+              <input id="cf-sub-val" type="number" step="0.01" required value="97" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">비고</label>
+              <input id="cf-note" type="text" placeholder="메모" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-3 text-xs font-bold text-slate-700">
+              <span>운영 회차:</span>
+              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="cf-r1" checked class="accent-brand-700" /> 1차</label>
+              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="cf-r2" class="accent-brand-700" /> 2차</label>
+              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="cf-r3" checked class="accent-brand-700" /> 3차</label>
+            </div>
+            <button type="submit" id="save-center-btn" class="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">시트에 센터 저장</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 B: AI 이상치 점검 -->
+  <div id="anomaly-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-rose-700">🚨 AI 데이터 이상치 · 오타 자동 감지</h3>
+          <p class="text-xs text-slate-500 mt-0.5">단회 > 배차 오타, 지연 급등(>5%), 누락 차량수 등을 자동 감시합니다.</p>
+        </div>
+        <button type="button" onclick="closeModal('anomaly-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="anomaly-list-wrap" class="p-5 overflow-y-auto space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- 모달 C: KPI 카드 클릭 드릴다운 -->
+  <div id="drilldown-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div>
+          <h3 id="drilldown-title" class="text-base font-extrabold text-slate-900">지표 상세 드릴다운</h3>
+          <p id="drilldown-sub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="drilldown-ai-btn" class="px-3 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>AI 원인 진단</span>
+          </button>
+          <button type="button" onclick="closeModal('drilldown-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="drilldown-ai-box" class="hidden ai-md bg-brand-50/70 border border-brand-200 rounded-2xl p-4 text-xs text-slate-700"></div>
+        <div class="h-56"><canvas id="chart-drilldown"></canvas></div>
+        <div id="drilldown-table" class="overflow-x-auto rounded-xl border border-slate-200"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 D: 커스텀 삭제 확인창 (confirm() 대체) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+      <h3 class="text-sm font-extrabold text-slate-900">삭제 확인</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('confirm-modal')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">취소</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">삭제 진행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 전역 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs font-bold shadow-lg"></div>
+
+  <!-- ======================================================================= -->
+  <!-- 5. 역할별 분리 자바스크립트 모듈 (로드 순서 중요) -->
+  <!-- ======================================================================= -->
+  <script src="./js/state.js"></script>
+  <script src="./js/core.js"></script>
+  <script src="./js/views.js"></script>
+  <script src="./js/ai.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
