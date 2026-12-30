@@ -1,17 +1,25 @@
 /**
  * ============================================================================
- * js/state.js — 전역 상태(STATE), 포맷터, 시간평균, 한국식 주차, API 통신
+ * js/state.js — 전역 상태(STATE), 포맷터, 시간평균, 월별 주차, 서버 API 통신
  * ============================================================================
  */
 
-// 배포된 Google Apps Script 웹 앱 기본 주소
+// 기본 웹 앱 서버 주소
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwZmSGdm-UWepzNlpVYhZU9rYcgSpbuWos9c4iT3RDQEJQbLvkPtBDSCI3nx9LdBQRD/exec';
+
+function getInitialGasUrl() {
+  const saved = (localStorage.getItem('kurly_ops_gas_url') || '').trim();
+  if (saved && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(saved)) {
+    return saved;
+  }
+  return DEFAULT_GAS_URL;
+}
 
 // 전역 앱 상태 객체
 const STATE = {
-  gasUrl: localStorage.getItem('kurly_v2_gas_url') || DEFAULT_GAS_URL,
-  token: sessionStorage.getItem('kurly_v2_token') || '',
-  user: JSON.parse(sessionStorage.getItem('kurly_v2_user') || 'null'),
+  gasUrl: getInitialGasUrl(),
+  token: sessionStorage.getItem('kurly_ops_token') || '',
+  user: JSON.parse(sessionStorage.getItem('kurly_ops_user') || 'null'),
   activeTab: 'monthly',
   selectedCenter: 'ALL',
   selectedYear: '',
@@ -31,7 +39,6 @@ const STATE = {
   confirmAction: null
 };
 
-// DOM 셀렉터 헬퍼
 const $ = (id) => document.getElementById(id);
 
 // ============================================================================
@@ -61,7 +68,6 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// 인라인 onclick 속성용 안전 이스케이프
 function escapeAttr(str) {
   return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
@@ -78,7 +84,6 @@ function fmtPct(v, digits = 1) {
   return `${(Number(v) || 0).toFixed(digits)}%`;
 }
 
-// 한국식 요약 금액 (소수점 억 미사용: 3,148만원 / 1억 2,340만원)
 function fmtWonShort(v) {
   const n = Math.round(Number(v) || 0);
   const sign = n < 0 ? '-' : '';
@@ -104,7 +109,6 @@ function parseTimeMin(str) {
   let h = parseInt(m[1], 10);
   const min = parseInt(m[2], 10);
   if (h > 23 || min > 59) return null;
-  // 자정 이전(예: 23:40) 입차는 다음날 새벽 시간과 자연스럽게 평균되도록 음수 분 변환
   if (h >= 18) h -= 24;
   return h * 60 + min;
 }
@@ -120,7 +124,6 @@ function calcAverageTime(list) {
   return { minutes: avg, formatted: `${h}:${String(m).padStart(2, '0')}` };
 }
 
-// 매월 1일~첫 일요일을 1주차로 집계 (월~일 기준)
 function getKoreanMonthWeek(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
   if (isNaN(d.getTime())) return { key: 'unknown', label: dateStr, ym: '' };
@@ -129,7 +132,7 @@ function getKoreanMonthWeek(dateStr) {
   const day = d.getDate();
 
   const firstDay = new Date(y, mo, 1);
-  const firstDowMon0 = (firstDay.getDay() + 6) % 7; // 월=0 .. 일=6
+  const firstDowMon0 = (firstDay.getDay() + 6) % 7;
   const weekNum = Math.ceil((day + firstDowMon0) / 7);
 
   const startDay = Math.max(1, (weekNum - 1) * 7 - firstDowMon0 + 1);
@@ -196,26 +199,33 @@ function destroyChart(key) {
 }
 
 // ============================================================================
-// 4. 비공개 Google Apps Script 통신 & 전체 DB 동기화
+// 4. 비공개 백엔드 통신 (CORS 안정화) & 전체 데이터 동기화
 // ============================================================================
 
 async function callGasApi(payload) {
   const url = (STATE.gasUrl || '').trim();
-  if (!url) throw new Error('Apps Script 웹 앱 URL이 설정되지 않았습니다.');
+  if (!url) throw new Error('서버 연결 주소가 설정되지 않았습니다.');
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    redirect: 'follow'
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    });
+  } catch (_) {
+    throw new Error('서버에 연결할 수 없습니다. 백엔드 배포 상태(doPost 포함 및 모든 사용자 액세스)를 확인해 주세요.');
+  }
 
   const txt = await res.text();
   let data;
   try {
     data = JSON.parse(txt);
   } catch (_) {
-    throw new Error('서버 응답이 올바르지 않습니다. Apps Script 배포 설정을 확인해 주세요.');
+    throw new Error('서버 응답 형식이 올바르지 않습니다. 백엔드 최신 버전 배포 여부를 확인해 주세요.');
   }
 
   if (data.code === 'UNAUTHORIZED') {
@@ -228,8 +238,8 @@ async function callGasApi(payload) {
 function clearSession() {
   STATE.token = '';
   STATE.user = null;
-  sessionStorage.removeItem('kurly_v2_token');
-  sessionStorage.removeItem('kurly_v2_user');
+  sessionStorage.removeItem('kurly_ops_token');
+  sessionStorage.removeItem('kurly_ops_user');
   $('app-view').classList.add('hidden');
   $('login-view').classList.remove('hidden');
 }
@@ -238,19 +248,19 @@ async function checkServerPing() {
   const dot = $('ping-dot');
   const txt = $('ping-text');
   dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 animate-pulse';
-  txt.textContent = '비공개 DB 서버 연결 확인 중...';
+  txt.textContent = '시스템 서버 연결 확인 중...';
 
   try {
     const r = await callGasApi({ action: 'ping' });
     if (r.success) {
       dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
-      txt.textContent = '유진소닉_컬리_DB 서버 연결 정상';
+      txt.textContent = '시스템 서버 연결 정상';
     } else {
       throw new Error(r.message || '응답 오류');
     }
   } catch (err) {
     dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0';
-    txt.textContent = `연결 실패: ${err.message}`;
+    txt.textContent = '서버 연결 실패 (백엔드 배포 확인 필요)';
   }
 }
 
@@ -290,7 +300,7 @@ async function loadAllSheetData(silent = false) {
     renderAllViews();
 
     if (!silent) {
-      showToast(`최신 DB 동기화 완료 (실적 ${fmtNum(STATE.dailyRecords.length)}건)`, 'success');
+      showToast(`최신 데이터 동기화 완료 (실적 ${fmtNum(STATE.dailyRecords.length)}건)`, 'success');
     }
   } catch (err) {
     showToast(err.message, 'error');
