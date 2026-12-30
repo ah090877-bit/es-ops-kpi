@@ -16,10 +16,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   $('save-url-btn').addEventListener('click', () => {
     const u = $('gas-url-input').value.trim();
-    if (!u) return showToast('URL을 입력해 주세요.', 'error');
+    if (!u) return showToast('연결 주소를 입력해 주세요.', 'error');
     STATE.gasUrl = u;
-    localStorage.setItem('kurly_v2_gas_url', u);
-    showToast('서버 주소가 저장되었습니다.', 'success');
+    localStorage.setItem('kurly_ops_gas_url', u);
+    showToast('연결 주소가 저장되었습니다.', 'success');
+    checkServerPing();
+  });
+
+  $('reset-url-btn').addEventListener('click', () => {
+    STATE.gasUrl = DEFAULT_GAS_URL;
+    localStorage.removeItem('kurly_ops_gas_url');
+    $('gas-url-input').value = DEFAULT_GAS_URL;
+    showToast('기본 서버 주소로 복원되었습니다.', 'info');
     checkServerPing();
   });
 
@@ -29,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const btn = $('login-submit-btn');
     errBox.classList.add('hidden');
     btn.disabled = true;
-    btn.innerHTML = '<span>로그인 및 시트 인증 중...</span>';
+    btn.innerHTML = '<span>로그인 및 데이터 불러오는 중...</span>';
 
     try {
       const res = await callGasApi({
@@ -45,8 +53,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       STATE.token = res.token;
       STATE.user = res.user;
-      sessionStorage.setItem('kurly_v2_token', res.token);
-      sessionStorage.setItem('kurly_v2_user', JSON.stringify(res.user));
+      sessionStorage.setItem('kurly_ops_token', res.token);
+      sessionStorage.setItem('kurly_ops_user', JSON.stringify(res.user));
 
       await loadAllSheetData(true);
       resetDailyForm();
@@ -55,13 +63,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       $('login-view').classList.add('hidden');
       $('app-view').classList.remove('hidden');
-      showToast(`${res.user.name}님 환영합니다!`, 'success');
+      showToast(`${res.user.name}님 환영합니다.`, 'success');
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove('hidden');
     } finally {
       btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="log-in" class="w-4 h-4"></i><span>로그인 및 최신 DB 동기화</span>';
+      btn.innerHTML = '<i data-lucide="log-in" class="w-4 h-4"></i><span>로그인</span>';
       if (window.lucide) lucide.createIcons();
     }
   });
@@ -73,7 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // 세션 만료 상태여도 정상 로그아웃 처리
     }
     clearSession();
-    showToast('안전하게 로그아웃되었습니다.', 'info');
+    showToast('로그아웃되었습니다.', 'info');
   });
 
   // --------------------------------------------------------------------------
@@ -156,7 +164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const res = await callGasApi({ action: 'saveDaily', token: STATE.token, center, record });
       if (!res.success) throw new Error(res.message || '저장 실패');
       await loadAllSheetData(true);
-      showToast(`[${center}] ${record.운영일자} 실적이 시트에 저장되었습니다.`, 'success');
+      showToast(`[${center}] ${record.운영일자} 실적이 저장되었습니다.`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -191,7 +199,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!res.success) throw new Error(res.message || '정산 저장 실패');
       resetRentalForm();
       await loadAllSheetData(true);
-      showToast('정산 내역이 구글 시트에 저장되었습니다.', 'success');
+      showToast('정산 내역이 저장되었습니다.', 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -229,7 +237,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!res.success) throw new Error(res.message || '센터 저장 실패');
       await loadAllSheetData(true);
       openCenterModal();
-      showToast(`[${centerObj.name}] 설정과 시트가 동기화되었습니다.`, 'success');
+      showToast(`[${centerObj.name}] 설정이 저장 및 반영되었습니다.`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -246,7 +254,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('sim-gemini-btn').addEventListener('click', async () => {
     const box = $('ai-box-sim');
     box.classList.remove('hidden');
-    setAiLoading(box, 'Gemini가 시뮬레이션 조건의 손익·배차 리스크를 분석하고 있습니다...');
+    setAiLoading(box, 'Gemini AI가 시뮬레이션 조건의 손익·배차 리스크를 분석하고 있습니다...');
     const cond = {
       기준센터: STATE.selectedCenter,
       일물동량BOX: $('sim-daily-box').value,
@@ -288,7 +296,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!$('ai-chat-messages').children.length) {
       appendChat(
         'ai',
-        '안녕하세요! **유진소닉 컬리넥스트마일 AI 물류 경영 컨설턴트**입니다.\n\n현재 로그인된 비공개 구글 시트의 전 센터 실적, 계약·하불 마진, 요일별 패턴, 간선막차·지연 상관계수를 모두 실시간으로 읽고 있습니다. 보고서 작성, 원인 분석, 배차 전략 등 무엇이든 물어보세요!',
+        '안녕하세요! **유진소닉 컬리넥스트마일 AI 물류 경영 컨설턴트**입니다.\n\n현재 전 센터의 실적, 계약·하불 마진, 요일별 패턴, 간선막차·지연 상관계수를 실시간으로 분석하고 있습니다. 보고서 작성, 원인 분석, 배차 전략 등 무엇이든 물어보세요.',
         true
       );
     }
