@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- 검색엔진 노출 및 캐싱 원천 차단 -->
+  <!-- 검색엔진 노출 및 캐싱 차단 -->
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>유진소닉 컬리넥스트마일 운영 KPI v2</title>
+  <title>유진소닉 컬리넥스트마일 운영 KPI 통합 대시보드</title>
 
   <!-- 외부 라이브러리 CDN (Tailwind, Noto Sans KR, Lucide, Chart.js, SheetJS) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -45,7 +45,7 @@
 <body class="min-h-screen antialiased">
 
   <!-- ======================================================================= -->
-  <!-- 1. 비공개 DB 보안 로그인 게이트 (인증 전 어떠한 운영 데이터도 미노출) -->
+  <!-- 1. 보안 로그인 화면 -->
   <!-- ======================================================================= -->
   <section id="login-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-50 via-white to-slate-100">
     <div class="w-full max-w-md card p-7 sm:p-8 shadow-xl border-brand-100">
@@ -55,23 +55,23 @@
         </div>
         <div>
           <span class="text-[11px] font-bold tracking-wider text-brand-600 uppercase">EUGENE SONIC · KURLY NEXTMILE</span>
-          <h1 class="text-lg font-extrabold text-slate-900">운영 KPI 통합 대시보드 v2</h1>
+          <h1 class="text-lg font-extrabold text-slate-900">운영 KPI 통합 대시보드</h1>
         </div>
       </div>
 
-      <!-- Apps Script 서버 연결 상태 표시 -->
+      <!-- 서버 연결 상태 표시 -->
       <div id="ping-box" class="mb-5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <span id="ping-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
-          <span id="ping-text" class="font-semibold text-slate-600 truncate">비공개 DB 서버 연결 확인 중...</span>
+          <span id="ping-text" class="font-semibold text-slate-600 truncate">시스템 서버 연결 확인 중...</span>
         </div>
         <button type="button" id="retry-ping-btn" class="text-[11px] font-bold text-brand-600 hover:underline shrink-0">재확인</button>
       </div>
 
       <form id="login-form" class="space-y-4">
         <div>
-          <label for="login-id" class="block text-xs font-bold text-slate-700 mb-1.5">관리자 아이디</label>
-          <input id="login-id" type="text" required autocomplete="username" placeholder="계정관리 시트 아이디 입력"
+          <label for="login-id" class="block text-xs font-bold text-slate-700 mb-1.5">아이디</label>
+          <input id="login-id" type="text" required autocomplete="username" placeholder="아이디 입력"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
         </div>
         <div>
@@ -79,28 +79,31 @@
           <input id="login-pw" type="password" required autocomplete="current-password" placeholder="비밀번호 입력"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
         </div>
-        <div id="login-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+        <div id="login-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 leading-relaxed"></div>
         <button type="submit" id="login-submit-btn"
           class="w-full py-3 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 hover:from-brand-800 hover:to-brand-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
           <i data-lucide="log-in" class="w-4 h-4"></i>
-          <span>로그인 및 최신 DB 동기화</span>
+          <span>로그인</span>
         </button>
       </form>
 
-      <!-- 필요 시 백엔드 웹 앱 URL 변경 영역 -->
+      <!-- 관리자 전용 연결 주소 설정 -->
       <div class="mt-5 pt-4 border-t border-slate-100">
-        <button type="button" id="toggle-url-btn" class="text-[11px] font-bold text-slate-500 hover:text-brand-600 flex items-center gap-1">
-          <i data-lucide="link" class="w-3.5 h-3.5"></i>
-          <span>서버(Apps Script) 웹 앱 주소 설정</span>
+        <button type="button" id="toggle-url-btn" class="text-[11px] font-semibold text-slate-400 hover:text-brand-600 flex items-center gap-1">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+          <span>연결 주소 설정 (관리자)</span>
         </button>
         <div id="url-config-wrap" class="hidden mt-2.5 space-y-2">
           <input id="gas-url-input" type="url" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-[11px] font-mono text-slate-600 focus:outline-none focus:border-brand-600" />
-          <button type="button" id="save-url-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">주소 저장 및 재확인</button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="save-url-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">저장 및 재확인</button>
+            <button type="button" id="reset-url-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 text-[11px] font-bold">기본값 복원</button>
+          </div>
         </div>
       </div>
 
       <p class="mt-4 text-[11px] text-slate-400 leading-relaxed">
-        🔒 검색엔진 차단(noindex) 및 비공개 구글 시트 토큰 인증이 적용된 내부 전용 시스템입니다.
+        🔒 유진소닉 인가 임직원 전용 운영 관리 시스템입니다.
       </p>
     </div>
   </section>
@@ -119,7 +122,7 @@
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-700 to-brand-500 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">ES</div>
           <div>
             <div class="text-sm font-extrabold text-slate-900 leading-tight">유진소닉 컬리 KPI</div>
-            <div class="text-[10px] font-bold text-brand-600">Multi-Center AI v2.0</div>
+            <div class="text-[10px] font-bold text-brand-600">운영 성과 통합 관제</div>
           </div>
         </div>
         <button type="button" id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
@@ -195,7 +198,7 @@
             </button>
             <button type="button" id="sync-db-btn" class="px-3 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold flex items-center gap-1.5 transition">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">DB 동기화</span>
+              <span class="hidden sm:inline">데이터 새로고침</span>
             </button>
           </div>
         </div>
@@ -269,7 +272,7 @@
               </div>
             </div>
             <div id="ai-box-overview" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
-              우측의 <strong>[AI 전사 보고서 작성]</strong> 버튼을 누르면 서버 Gemini가 실제 전 센터 데이터를 분석해 임원 보고서를 작성합니다.
+              우측의 <strong>[AI 전사 보고서 작성]</strong> 버튼을 누르면 Gemini AI가 전 센터 실적을 종합 분석해 경영 보고서를 작성합니다.
             </div>
           </div>
         </section>
@@ -304,7 +307,7 @@
 
           <div class="card p-5">
             <h3 class="text-sm font-extrabold text-slate-800 mb-1">활성 회차별 공급 비중 구조</h3>
-            <p id="monthly-round-sub" class="text-[11px] text-slate-400 mb-3">센터 설정에 활성화된 회차(1·2·3차)만 자동 반영됩니다.</p>
+            <p id="monthly-round-sub" class="text-[11px] text-slate-400 mb-3">센터별 운영 회차(1·2·3차) 기준으로 자동 반영됩니다.</p>
             <div class="h-52"><canvas id="chart-monthly-rounds"></canvas></div>
           </div>
 
@@ -317,7 +320,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900">Gemini AI 심층 운영 브리핑 & 지연 원인 진단</h3>
-                  <p class="text-[11px] text-slate-500">요일별 편차 · 간선막차 상관계수 · 하불마진 · 이상치를 종합 추론해 보고서를 대신 써줍니다.</p>
+                  <p class="text-[11px] text-slate-500">요일별 편차 · 간선막차 상관계수 · 하불마진 · 이상치를 종합 추론해 보고서를 작성합니다.</p>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -333,18 +336,18 @@
               </div>
             </div>
             <div id="ai-box-monthly" class="ai-md bg-white rounded-xl border border-brand-100 p-4 text-xs sm:text-sm text-slate-700">
-              보고서 톤을 선택한 뒤 <strong>[AI 리포트 작성]</strong>을 누르면 Gemini가 현재 조회 기간의 실적을 분석해 리포트를 작성합니다. 아래 일별 기록 대장에서 특정 날짜의 <strong>✨ AI</strong> 버튼을 누르면 그날만 정밀 진단할 수 있습니다.
+              보고서 톤을 선택한 뒤 <strong>[AI 리포트 작성]</strong>을 누르면 Gemini AI가 현재 조회 기간의 실적을 분석해 리포트를 작성합니다. 아래 일별 기록 대장에서 특정 날짜의 <strong>✨ AI</strong> 버튼을 누르면 해당 일자의 이슈만 정밀 진단합니다.
             </div>
           </div>
 
-          <!-- 월별 KPI 맨 아래: 일별 운영 상세 기록 대장 (1일~말일 오름차순 · 사진 컬럼 순서) -->
+          <!-- 월별 KPI 맨 아래: 일별 운영 상세 기록 대장 (1일~말일 오름차순) -->
           <div class="card p-5 overflow-hidden">
             <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-4">
               <div class="flex items-center gap-2">
                 <span class="text-base">📋</span>
                 <div>
                   <h3 id="monthly-daily-title" class="text-base font-extrabold text-slate-900">일별 운영 상세 기록 대장</h3>
-                  <p class="text-[11px] text-slate-500">1일~말일 오름차순 정렬 · 하단 월 합계/평균(평균 간선막차·최종출차 포함) 자동 산출</p>
+                  <p class="text-[11px] text-slate-500">1일~말일 오름차순 정렬 · 하단 월 합계 및 평균(평균 간선막차·최종출차 포함) 자동 산출</p>
                 </div>
               </div>
               <div id="month-pills-bottom" class="flex flex-wrap items-center gap-1.5"></div>
@@ -365,7 +368,7 @@
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900">전년도 대비 성과 비교 (YoY)</h2>
-              <p class="text-xs text-slate-500 mt-0.5">연도가 바뀌어도 연도별·월별 매출, 순이익, 물동량, 지연배송율, 출차 시간 변화를 정밀 비교합니다.</p>
+              <p class="text-xs text-slate-500 mt-0.5">연도별·월별 매출, 순이익, 물동량, 지연배송율, 출차 시간 변화를 정밀 비교합니다.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="yoy-base-year" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-extrabold"></select>
@@ -419,12 +422,12 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 4: 주별 KPI 추이 (한국식 월별 주차) ==================== -->
+        <!-- ==================== TAB 4: 주별 KPI 추이 ==================== -->
         <section id="tab-weekly" class="tab-panel hidden space-y-5">
           <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg font-extrabold text-slate-900">주별 KPI 추이 (한국식 월별 주차 · 월~일 기준)</h2>
-              <p class="text-xs text-slate-500 mt-0.5">매월 1일부터 첫 일요일을 1주차로 집계하여 실무 주간 보고 양식에 맞췄습니다.</p>
+              <h2 class="text-lg font-extrabold text-slate-900">주별 KPI 추이 (월별 주차 · 월~일 기준)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">매월 1일부터 첫 일요일을 1주차로 집계하여 주간 보고 양식에 맞췄습니다.</p>
             </div>
             <div id="weekly-month-pills" class="flex flex-wrap items-center gap-1.5"></div>
           </div>
@@ -479,13 +482,13 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 5: 일별 상세 · 실적 입력 (시트 신규 순서) ==================== -->
+        <!-- ==================== TAB 5: 일별 상세 · 실적 입력 ==================== -->
         <section id="tab-daily" class="tab-panel hidden space-y-5">
           <div class="card p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h2 class="text-base font-extrabold text-slate-900">✍️ 일일 실적 기록 및 시트 즉시 저장</h2>
-                <p class="text-[11px] text-slate-500">구글 시트 신규 컬럼 순서(총차량·지입·직영·용차·활성회차·총가구수·총BOX·최종출차·간선막차·지연율)대로 저장됩니다.</p>
+                <h2 class="text-base font-extrabold text-slate-900">✍️ 일일 실적 기록 및 저장</h2>
+                <p class="text-[11px] text-slate-500">입력하신 실적은 실시간 통합 데이터베이스에 즉시 반영됩니다.</p>
               </div>
               <button type="button" id="reset-daily-form-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600">입력 초기화</button>
             </div>
@@ -546,16 +549,16 @@
 
               <div class="flex justify-end">
                 <button type="submit" id="save-daily-btn" class="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
-                  <i data-lucide="save" class="w-4 h-4"></i><span>구글 시트에 실적 저장</span>
+                  <i data-lucide="save" class="w-4 h-4"></i><span>실적 저장</span>
                 </button>
               </div>
             </form>
           </div>
 
-          <!-- 시트 동기화 순서 그대로 보는 일별 데이터 대장 -->
+          <!-- 일별 실적 등록 내역 -->
           <div class="card p-5 overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 class="text-sm font-extrabold text-slate-800">📋 구글 시트 실적대장 내역 (신규 컬럼 순서)</h3>
+              <h3 class="text-sm font-extrabold text-slate-800">📋 일별 실적 등록 내역</h3>
               <div class="flex items-center gap-2">
                 <input id="daily-search" type="text" placeholder="날짜(예: 2026-04) 검색" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
                 <button type="button" id="toggle-daily-sort" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">정렬: 최신순</button>
@@ -777,7 +780,7 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- 3. 슬라이드오버 Gemini AI 물류 경영 컨설턴트 (멀티턴 대화) -->
+  <!-- 3. 슬라이드오버 Gemini AI 물류 경영 컨설턴트 -->
   <!-- ======================================================================= -->
   <div id="ai-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white shadow-2xl border-l border-slate-200 transform translate-x-full transition-transform duration-200 flex flex-col">
     <div class="p-4 border-b border-slate-200 bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 text-white flex items-center justify-between gap-2">
@@ -785,15 +788,14 @@
         <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
         <div class="min-w-0">
           <h3 class="text-sm font-extrabold truncate">Gemini AI 물류 경영 컨설턴트</h3>
-          <p class="text-[11px] text-brand-100 truncate">실제 비공개 시트 데이터를 실시간 교차 추론합니다</p>
+          <p class="text-[11px] text-brand-100 truncate">실시간 운영 데이터를 교차 추론해 답변합니다</p>
         </div>
       </div>
       <div class="flex items-center gap-1 shrink-0">
         <select id="ai-model-select" class="px-2 py-1 rounded-lg bg-white/15 text-white text-[10px] font-bold border border-white/25 focus:outline-none">
-          <option value="gemini-helium" class="text-slate-900">gemini-helium</option>
-          <option value="gemini-4-hydrogen" class="text-slate-900">gemini-4-hydrogen</option>
-          <option value="gemini-3.5-flash-lite" class="text-slate-900">gemini-3.5-flash-lite</option>
-          <option value="gemini-3.8-flash" class="text-slate-900">gemini-3.8-flash</option>
+          <option value="gemini-helium" class="text-slate-900">AI 표준 (자동 최적화)</option>
+          <option value="gemini-4-hydrogen" class="text-slate-900">AI 심층 분석</option>
+          <option value="gemini-3.5-flash-lite" class="text-slate-900">AI 고속 분석</option>
         </select>
         <button type="button" id="ai-clear-btn" title="대화 초기화" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
         <button type="button" id="close-ai-drawer-btn" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -819,7 +821,7 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- 4. 모달 모음 (센터·하불 설정 / AI 이상치 / KPI 드릴다운 / 커스텀 확인창) -->
+  <!-- 4. 모달 모음 -->
   <!-- ======================================================================= -->
 
   <!-- 모달 A: 센터 · 운영회차 · 하불단가 설정 -->
@@ -828,7 +830,7 @@
       <div class="p-5 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-slate-900">센터 · 운영회차(1·2·3차) · 하불단가 설정</h3>
-          <p class="text-xs text-slate-500 mt-0.5">저장하면 구글 시트 `센터설정`과 센터별 실적/임대 시트가 자동으로 동기화됩니다.</p>
+          <p class="text-xs text-slate-500 mt-0.5">센터별 운영 회차 및 계약·하불 단가를 설정하면 전 화면에 즉시 반영됩니다.</p>
         </div>
         <button type="button" onclick="closeModal('center-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
@@ -874,7 +876,7 @@
               <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="cf-r2" class="accent-brand-700" /> 2차</label>
               <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="cf-r3" checked class="accent-brand-700" /> 3차</label>
             </div>
-            <button type="submit" id="save-center-btn" class="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">시트에 센터 저장</button>
+            <button type="submit" id="save-center-btn" class="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">설정 저장</button>
           </div>
         </form>
       </div>
@@ -918,7 +920,7 @@
     </div>
   </div>
 
-  <!-- 모달 D: 커스텀 삭제 확인창 (confirm() 대체) -->
+  <!-- 모달 D: 커스텀 삭제 확인창 -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
     <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
       <h3 class="text-sm font-extrabold text-slate-900">삭제 확인</h3>
@@ -933,9 +935,7 @@
   <!-- 전역 토스트 알림 -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs font-bold shadow-lg"></div>
 
-  <!-- ======================================================================= -->
-  <!-- 5. 역할별 분리 자바스크립트 모듈 (로드 순서 중요) -->
-  <!-- ======================================================================= -->
+  <!-- 역할별 분리 자바스크립트 모듈 -->
   <script src="./js/state.js"></script>
   <script src="./js/core.js"></script>
   <script src="./js/views.js"></script>
