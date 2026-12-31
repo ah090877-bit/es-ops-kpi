@@ -121,28 +121,44 @@ function calcAverageTime(list) {
   if (adj < 0) adj += 1440;
   const h = Math.floor(adj / 60) % 24;
   const m = adj % 60;
-  return { minutes: avg, formatted: `${h}:${String(m).padStart(2, '0')}` };
+  return { minutes: avg, formatted: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
 }
 
+// 토요일 시작 ~ 금요일 마감 (7일 고정 단위) 주차 계산
+// 마감일(금요일)이 속한 연·월 기준으로 주차를 부여하여 월 경계 3~4일 분할 방지
 function getKoreanMonthWeek(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
-  if (isNaN(d.getTime())) return { key: 'unknown', label: dateStr, ym: '' };
-  const y = d.getFullYear();
-  const mo = d.getMonth();
-  const day = d.getDate();
+  if (isNaN(d.getTime())) {
+    return { key: 'unknown', label: dateStr, satYear: '', refYear: '', refMonth: '', ym: '', weekNum: 0 };
+  }
 
-  const firstDay = new Date(y, mo, 1);
-  const firstDowMon0 = (firstDay.getDay() + 6) % 7;
-  const weekNum = Math.ceil((day + firstDowMon0) / 7);
+  // 토=0, 일=1, 월=2, 화=3, 수=4, 목=5, 금=6
+  const offsetFromSat = (d.getDay() + 1) % 7;
+  const sat = new Date(d.getFullYear(), d.getMonth(), d.getDate() - offsetFromSat);
+  const fri = new Date(sat.getFullYear(), sat.getMonth(), sat.getDate() + 6);
 
-  const startDay = Math.max(1, (weekNum - 1) * 7 - firstDowMon0 + 1);
-  const lastDateOfMonth = new Date(y, mo + 1, 0).getDate();
-  const endDay = Math.min(lastDateOfMonth, weekNum * 7 - firstDowMon0);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const satY = String(sat.getFullYear());
+  const satM = pad2(sat.getMonth() + 1);
+  const satD = pad2(sat.getDate());
 
-  const mm = String(mo + 1).padStart(2, '0');
-  const key = `${y}-${mm}-W${weekNum}`;
-  const range = `${mm}.${String(startDay).padStart(2, '0')}~${mm}.${String(endDay).padStart(2, '0')}`;
-  return { key, ym: `${y}-${mm}`, label: `${y}년 ${mo + 1}월 ${weekNum}주차 (${range})` };
+  const friY = String(fri.getFullYear());
+  const friM = pad2(fri.getMonth() + 1);
+  const friD = pad2(fri.getDate());
+
+  const weekNum = Math.ceil(fri.getDate() / 7);
+  const key = `${satY}-${satM}-${satD}`;
+  const range = `${satM}.${satD}(토)~${friM}.${friD}(금)`;
+
+  return {
+    key,
+    satYear: satY,
+    refYear: friY,
+    refMonth: friM,
+    ym: `${friY}-${friM}`,
+    weekNum,
+    label: `${friY}년 ${Number(friM)}월 ${weekNum}주차 (${range})`
+  };
 }
 
 // ============================================================================
