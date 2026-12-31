@@ -398,6 +398,95 @@ function renderMonthlyTab() {
   `
     )
     .join('');
+
+  // 활성 회차 산출 (전사 통합 시 등록 센터 회차 합집합)
+  const rawRounds =
+    cName === 'ALL'
+      ? Array.from(new Set(STATE.centers.flatMap((c) => c.activeRounds || []))).sort((a, b) => a - b)
+      : getCenterCfg(cName).activeRounds;
+  const activeRounds = rawRounds && rawRounds.length ? rawRounds : [1, 3];
+
+  // 차트 1: 물동량(BOX) 및 차량당 생산성 트렌드 (전체 선택 시 월별, 특정 월 선택 시 일별)
+  const volLabels = [];
+  const volBoxes = [];
+  const volProds = [];
+  if (mm === 'ALL') {
+    for (let i = 1; i <= 12; i++) {
+      const mStr = String(i).padStart(2, '0');
+      const mRows = dailyRows.filter((r) => String(r.운영일자 || '').slice(5, 7) === mStr);
+      const agg = aggregateMetrics(mRows, []);
+      volLabels.push(`${i}월`);
+      volBoxes.push(agg.totalBox);
+      volProds.push(Number(agg.productivity.toFixed(1)));
+    }
+  } else {
+    const dayMap = new Map();
+    dailyRows.forEach((r) => {
+      const d = String(r.운영일자 || '');
+      if (!dayMap.has(d)) dayMap.set(d, []);
+      dayMap.get(d).push(r);
+    });
+    Array.from(dayMap.keys())
+      .sort()
+      .forEach((d) => {
+        const agg = aggregateMetrics(dayMap.get(d), []);
+        volLabels.push(d.slice(5));
+        volBoxes.push(agg.totalBox);
+        volProds.push(Number(agg.productivity.toFixed(1)));
+      });
+  }
+
+  destroyChart('monthlyVol');
+  STATE.charts.monthlyVol = new Chart($('chart-monthly-vol'), {
+    data: {
+      labels: volLabels,
+      datasets: [
+        { type: 'bar', label: '출고 물동량(BOX)', data: volBoxes, backgroundColor: 'rgba(124,58,237,0.75)', borderRadius: 5, yAxisID: 'y' },
+        { type: 'line', label: '차량당 생산성', data: volProds, borderColor: '#0284C7', backgroundColor: '#0284C7', tension: 0.3, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } }
+    }
+  });
+
+  // 차트 2: 차량 투입 구조 (지입 · 직영 · 용차)
+  destroyChart('monthlyFleet');
+  STATE.charts.monthlyFleet = new Chart($('chart-monthly-fleet'), {
+    type: 'doughnut',
+    data: {
+      labels: ['지입차', '직영', '용차'],
+      datasets: [{ data: [m.jiip, m.direct, m.spot], backgroundColor: ['#5F0080', '#0EA5E9', '#F59E0B'], borderWidth: 0 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom' } } }
+  });
+
+  // 차트 3: 활성 회차별 공급 비중 구조
+  $('monthly-round-sub').textContent = `활성 회차: ${activeRounds.map((n) => `${n}차`).join(', ')}`;
+  destroyChart('monthlyRounds');
+  STATE.charts.monthlyRounds = new Chart($('chart-monthly-rounds'), {
+    type: 'bar',
+    data: {
+      labels: activeRounds.map((n) => `${n}회차`),
+      datasets: [
+        { label: '누적 가구수', data: activeRounds.map((n) => m[`r${n}HH`]), backgroundColor: '#7C3AED', borderRadius: 6, yAxisID: 'y' },
+        { label: '누적 배차(대)', data: activeRounds.map((n) => m[`r${n}Veh`]), backgroundColor: '#38BDF8', borderRadius: 6, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y: { position: 'left', title: { display: true, text: '가구수' } },
+        y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '배차(대)' } }
+      }
+    }
+  });
+
   renderMonthlyDailyLedger(dailyRows, rentalRows, activeRounds);
 }
 
@@ -651,6 +740,184 @@ function renderMonthlyDailyLedger(dailyRows, rentalRows, activeRounds) {
 // ============================================================================
 // 4. TAB 3: 전년도 비교 (YoY)
 // ============================================================================
+
+function renderYoYTab() {
+  const cName = STATE.selectedCenter;
+  const baseYr = STATE.yoyBaseYear || STATE.selectedYear || String(new Date().getFullYear());
+  const compYr = STATE.yoyCompYear || String(Number(baseYr) - 1);
+  const mode = STATE.yoyMode || 'MATCHED';
+
+  const monthlyList = [];
+  for (let i = 1; i <= 12; i++) {
+    const mm = String(i).padStart(2, '0');
+    const bD = getFilteredDaily(cName, baseYr, mm);
+    const bR = getFilteredRentals(cName, baseYr, mm);
+    const cD = getFilteredDaily(cName, compYr, mm);
+    const cR = getFilteredRentals(cName, compYr, mm);
+    monthlyList.push({
+      month: i,
+      mm,
+      bD,
+      bR,
+      cD,
+      cR,
+      bm: aggregateMetrics(bD, bR),
+      cm: aggregateMetrics(cD, cR)
+    });
+  }
+
+  // 동일 월 매칭 모드: 양 연도에 모두 실적이 있는 월만 합산 (겹치는 월이 없으면 전체 합산으로 대체)
+  const matched = monthlyList.filter((x) => x.bm.days > 0 && x.cm.days > 0);
+  const targetMonths = mode === 'MATCHED' && matched.length > 0 ? matched : monthlyList;
+
+  const baseAgg = aggregateMetrics(
+    targetMonths.flatMap((x) => x.bD),
+    targetMonths.flatMap((x) => x.bR)
+  );
+  const compAgg = aggregateMetrics(
+    targetMonths.flatMap((x) => x.cD),
+    targetMonths.flatMap((x) => x.cR)
+  );
+
+  const scopeNote =
+    mode === 'MATCHED' && matched.length > 0
+      ? `동일 월 매칭 (${matched.length}개월)`
+      : `연간 전체 비교`;
+
+  const yoyCards = [
+    {
+      title: `총 정산 매출 (${baseYr} vs ${compYr})`,
+      val: fmtWonFull(baseAgg.totalRev),
+      sub: `${compYr}년: ${fmtWonFull(compAgg.totalRev)}`,
+      badge: yoyBadgeHtml(baseAgg.totalRev, compAgg.totalRev),
+      cls: 'text-slate-900'
+    },
+    {
+      title: `영업 순이익 (${scopeNote})`,
+      val: fmtWonFull(baseAgg.netProfit),
+      sub: `${compYr}년: ${fmtWonFull(compAgg.netProfit)}`,
+      badge: yoyBadgeHtml(baseAgg.netProfit, compAgg.netProfit),
+      cls: 'text-brand-700'
+    },
+    {
+      title: '누적 물동량 (BOX)',
+      val: `${fmtNum(baseAgg.totalBox)} BOX`,
+      sub: `${compYr}년: ${fmtNum(compAgg.totalBox)} BOX`,
+      badge: yoyBadgeHtml(baseAgg.totalBox, compAgg.totalBox),
+      cls: 'text-slate-900'
+    },
+    {
+      title: '평균 지연배송율',
+      val: fmtPct(baseAgg.avgDelay, 2),
+      sub: `${compYr}년: ${fmtPct(compAgg.avgDelay, 2)}`,
+      badge: yoyBadgeHtml(baseAgg.avgDelay, compAgg.avgDelay, true),
+      cls: baseAgg.avgDelay > 3 ? 'text-rose-600' : baseAgg.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600'
+    },
+    {
+      title: '평균 간선막차 / 최종출차',
+      val: `${baseAgg.avgTrunk.formatted} / ${baseAgg.avgDep.formatted}`,
+      sub: `${compYr}년: ${compAgg.avgTrunk.formatted} / ${compAgg.avgDep.formatted}`,
+      badge: '',
+      cls: 'text-sky-700'
+    }
+  ];
+
+  $('yoy-kpi-grid').innerHTML = yoyCards
+    .map(
+      (c) => `
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-1">
+        <span class="text-[11px] font-bold text-slate-500 truncate">${c.title}</span>
+        ${c.badge}
+      </div>
+      <div class="text-base sm:text-lg font-extrabold ${c.cls} mt-1.5 tabular-nums truncate">${c.val}</div>
+      <div class="text-[11px] text-slate-400 mt-1 tabular-nums truncate">${c.sub}</div>
+    </div>
+  `
+    )
+    .join('');
+
+  destroyChart('yoyMonthly');
+  STATE.charts.yoyMonthly = new Chart($('chart-yoy-monthly'), {
+    type: 'bar',
+    data: {
+      labels: monthlyList.map((x) => `${x.month}월`),
+      datasets: [
+        { label: `${compYr}년 BOX`, data: monthlyList.map((x) => x.cm.totalBox), backgroundColor: '#CBD5E1', borderRadius: 5 },
+        { label: `${baseYr}년 BOX`, data: monthlyList.map((x) => x.bm.totalBox), backgroundColor: '#5F0080', borderRadius: 5 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+  });
+
+  const diffCell = (cur, prev, invertGood = false) => {
+    if (!prev) return '<span class="text-slate-400">-</span>';
+    const pct = ((cur - prev) / Math.abs(prev)) * 100;
+    const isGood = invertGood ? pct <= 0 : pct >= 0;
+    return `<span class="font-bold ${isGood ? 'text-emerald-600' : 'text-rose-600'}">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
+  };
+
+  $('yoy-thead').innerHTML = `
+    <tr>
+      <th class="py-3 px-3">월</th>
+      <th class="py-3 px-2.5">${baseYr}년 매출</th>
+      <th class="py-3 px-2.5">${compYr}년 매출</th>
+      <th class="py-3 px-2">매출 증감</th>
+      <th class="py-3 px-2.5 text-brand-700">${baseYr}년 순이익</th>
+      <th class="py-3 px-2.5">${compYr}년 순이익</th>
+      <th class="py-3 px-2">순이익 증감</th>
+      <th class="py-3 px-2.5">${baseYr}년 BOX</th>
+      <th class="py-3 px-2.5">${compYr}년 BOX</th>
+      <th class="py-3 px-2">BOX 증감</th>
+      <th class="py-3 px-2">지연율 (${baseYr}/${compYr})</th>
+      <th class="py-3 px-2.5">평균 출차 (${baseYr}/${compYr})</th>
+    </tr>
+  `;
+
+  $('yoy-tbody').innerHTML = monthlyList
+    .map((x) => {
+      const hasAny = x.bm.days > 0 || x.cm.days > 0;
+      if (!hasAny) {
+        return `<tr class="text-slate-300"><td class="py-2 px-3 font-bold text-slate-500">${x.month}월</td><td colspan="11" class="py-2">데이터 없음</td></tr>`;
+      }
+      return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3 font-extrabold text-slate-900">${x.month}월</td>
+        <td class="py-2.5 px-2.5 font-bold">${x.bm.days ? fmtWonShort(x.bm.totalRev) : '-'}</td>
+        <td class="py-2.5 px-2.5 text-slate-500">${x.cm.days ? fmtWonShort(x.cm.totalRev) : '-'}</td>
+        <td class="py-2.5 px-2">${x.bm.days && x.cm.days ? diffCell(x.bm.totalRev, x.cm.totalRev) : '-'}</td>
+        <td class="py-2.5 px-2.5 font-extrabold text-brand-700">${x.bm.days ? fmtWonShort(x.bm.netProfit) : '-'}</td>
+        <td class="py-2.5 px-2.5 text-slate-500">${x.cm.days ? fmtWonShort(x.cm.netProfit) : '-'}</td>
+        <td class="py-2.5 px-2">${x.bm.days && x.cm.days ? diffCell(x.bm.netProfit, x.cm.netProfit) : '-'}</td>
+        <td class="py-2.5 px-2.5 font-bold">${x.bm.days ? fmtNum(x.bm.totalBox) : '-'}</td>
+        <td class="py-2.5 px-2.5 text-slate-500">${x.cm.days ? fmtNum(x.cm.totalBox) : '-'}</td>
+        <td class="py-2.5 px-2">${x.bm.days && x.cm.days ? diffCell(x.bm.totalBox, x.cm.totalBox) : '-'}</td>
+        <td class="py-2.5 px-2">${x.bm.days ? x.bm.avgDelay.toFixed(2) + '%' : '-'} / ${x.cm.days ? x.cm.avgDelay.toFixed(2) + '%' : '-'}</td>
+        <td class="py-2.5 px-2.5">${x.bm.avgDep.formatted} / ${x.cm.avgDep.formatted}</td>
+      </tr>
+    `;
+    })
+    .join('');
+
+  $('yoy-tfoot').innerHTML = `
+    <tr class="bg-brand-50/70 border-t-2 border-brand-200 font-extrabold text-slate-900">
+      <td class="py-3 px-3 text-brand-800">합계/평균</td>
+      <td class="py-3 px-2.5">${fmtWonShort(baseAgg.totalRev)}</td>
+      <td class="py-3 px-2.5 text-slate-600">${fmtWonShort(compAgg.totalRev)}</td>
+      <td class="py-3 px-2">${diffCell(baseAgg.totalRev, compAgg.totalRev)}</td>
+      <td class="py-3 px-2.5 text-brand-700">${fmtWonShort(baseAgg.netProfit)}</td>
+      <td class="py-3 px-2.5 text-slate-600">${fmtWonShort(compAgg.netProfit)}</td>
+      <td class="py-3 px-2">${diffCell(baseAgg.netProfit, compAgg.netProfit)}</td>
+      <td class="py-3 px-2.5">${fmtNum(baseAgg.totalBox)}</td>
+      <td class="py-3 px-2.5 text-slate-600">${fmtNum(compAgg.totalBox)}</td>
+      <td class="py-3 px-2">${diffCell(baseAgg.totalBox, compAgg.totalBox)}</td>
+      <td class="py-3 px-2">${baseAgg.avgDelay.toFixed(2)}% / ${compAgg.avgDelay.toFixed(2)}%</td>
+      <td class="py-3 px-2.5 text-brand-700">${baseAgg.avgDep.formatted} / ${compAgg.avgDep.formatted}</td>
+    </tr>
+  `;
+}
+
+// ============================================================================
 // 5. TAB 4: 주별 KPI 추이 (토요일 시작 ~ 금요일 마감 7일 고정 단위)
 // ============================================================================
 
@@ -741,68 +1008,6 @@ function renderWeeklyTab() {
         })
         .join('')
     : '<tr><td colspan="11" class="py-8 text-slate-400">조회된 주간 실적이 없습니다.</td></tr>';
-}
-
-// ============================================================================
-// 5. TAB 4: 주별 KPI 추이 (한국식 월별 주차)
-// ============================================================================
-
-function renderWeeklyTab() {
-  const rows = getFilteredDaily(STATE.selectedCenter, STATE.selectedYear, STATE.weeklyMonth);
-  const map = new Map();
-  rows.forEach((r) => {
-    const w = getKoreanMonthWeek(r.운영일자);
-    if (!map.has(w.key)) map.set(w.key, { label: w.label, rows: [] });
-    map.get(w.key).rows.push(r);
-  });
-
-  const weeks = Array.from(map.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([k, v]) => ({ key: k, label: v.label, m: aggregateMetrics(v.rows, []) }));
-
-  destroyChart('weekly');
-  STATE.charts.weekly = new Chart($('chart-weekly'), {
-    data: {
-      labels: weeks.map((w) => w.label.replace(/^\d{4}년 /, '')),
-      datasets: [
-        { type: 'bar', label: '누적 BOX', data: weeks.map((w) => w.m.totalBox), backgroundColor: 'rgba(124,58,237,0.75)', borderRadius: 5, yAxisID: 'y' },
-        { type: 'line', label: '평균 지연율(%)', data: weeks.map((w) => Number(w.m.avgDelay.toFixed(2))), borderColor: '#E11D48', backgroundColor: '#E11D48', tension: 0.3, yAxisID: 'y1' }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { position: 'bottom' } },
-      scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } }
-    }
-  });
-
-  $('weekly-tbody').innerHTML = weeks.length
-    ? weeks
-        .map((w, idx) => {
-          const prev = idx > 0 ? weeks[idx - 1].m.totalBox : 0;
-          const wow = prev > 0 ? ((w.m.totalBox - prev) / prev) * 100 : null;
-          const wowHtml =
-            wow === null
-              ? '<span class="text-slate-400">-</span>'
-              : `<span class="font-bold ${wow >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${wow >= 0 ? '+' : ''}${wow.toFixed(1)}%</span>`;
-          return `
-        <tr class="hover:bg-slate-50">
-          <td class="py-2.5 px-3 text-left font-bold text-slate-800">${escapeHtml(w.label)}</td>
-          <td class="py-2.5 px-2">${w.m.days}일</td>
-          <td class="py-2.5 px-2.5 font-extrabold">${fmtNum(w.m.totalBox)}</td>
-          <td class="py-2.5 px-2.5">${wowHtml}</td>
-          <td class="py-2.5 px-2">${fmtNum(w.m.totalVeh)}</td>
-          <td class="py-2.5 px-2 font-bold text-sky-700">${w.m.productivity.toFixed(1)}</td>
-          <td class="py-2.5 px-2">${fmtPct(w.m.spotRatio, 1)}</td>
-          <td class="py-2.5 px-2">${w.m.avgTrunk.formatted} / ${w.m.avgDep.formatted}</td>
-          <td class="py-2.5 px-2.5 font-bold ${w.m.avgDelay > 3 ? 'text-rose-600' : w.m.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600'}">${fmtPct(w.m.avgDelay, 2)}</td>
-          <td class="py-2.5 px-3 font-extrabold text-emerald-700">${fmtWonFull(w.m.logisticsRev)}</td>
-        </tr>
-      `;
-        })
-        .join('')
-    : '<tr><td colspan="10" class="py-8 text-slate-400">조회된 주간 실적이 없습니다.</td></tr>';
 }
 
 // ============================================================================
