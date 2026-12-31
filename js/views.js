@@ -159,18 +159,49 @@ function renderOverviewTab() {
   const tot = aggregateMetrics(allD, allR);
 
   $('overview-kpi-grid').innerHTML = [
-    { label: '전사 총 정산 매출', val: fmtWonFull(tot.totalRev), sub: `${fmtWonShort(tot.totalRev)} (물류+임대)`, cls: 'text-slate-900' },
-    { label: '전사 영업 순이익', val: fmtWonFull(tot.netProfit), sub: `${fmtWonShort(tot.netProfit)} (하불마진+임대)`, cls: 'text-brand-700' },
-    { label: '전사 누적 물동량', val: `${fmtNum(tot.totalBox)} BOX`, sub: `일평균 ${fmtNum(tot.days ? tot.totalBox / tot.days : 0)} BOX`, cls: 'text-slate-900' },
-    { label: '전사 평균 지연율', val: fmtPct(tot.avgDelay, 2), sub: `용차 비중 ${fmtPct(tot.spotRatio, 1)}`, cls: tot.avgDelay > 3 ? 'text-rose-600' : tot.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600' },
-    { label: '평균 간선막차 / 출차', val: `${tot.avgTrunk.formatted} / ${tot.avgDep.formatted}`, sub: `차량 생산성 ${tot.productivity.toFixed(1)} BOX`, cls: 'text-sky-700' }
+    {
+      label: '전사 총 정산 매출',
+      val: fmtWonFull(tot.totalRev),
+      detail: `<div class="mt-1.5 pt-1.5 border-t border-slate-100 space-y-0.5 text-[11px] tabular-nums">
+        <div class="flex justify-between text-slate-500"><span>물류매출</span><span class="font-bold text-slate-700">${fmtWonFull(tot.logisticsRev)}</span></div>
+        <div class="flex justify-between text-brand-600"><span>임대·지입</span><span class="font-bold">${fmtWonFull(tot.rentalRev)}</span></div>
+      </div>`,
+      cls: 'text-slate-900'
+    },
+    {
+      label: '전사 영업 순이익',
+      val: fmtWonFull(tot.netProfit),
+      detail: `<div class="mt-1.5 pt-1.5 border-t border-slate-100 space-y-0.5 text-[11px] tabular-nums">
+        <div class="flex justify-between text-slate-500"><span>물류마진</span><span class="font-bold text-emerald-700">${fmtWonFull(tot.logisticsMargin)}</span></div>
+        <div class="flex justify-between text-brand-600"><span>임대수익</span><span class="font-bold">${fmtWonFull(tot.rentalRev)}</span></div>
+      </div>`,
+      cls: 'text-brand-700'
+    },
+    {
+      label: '전사 누적 물동량',
+      val: `${fmtNum(tot.totalBox)} BOX`,
+      detail: `<div class="text-[11px] text-slate-400 mt-1.5">일평균 ${fmtNum(tot.days ? tot.totalBox / tot.days : 0)} BOX (${tot.days}일)</div>`,
+      cls: 'text-slate-900'
+    },
+    {
+      label: '전사 평균 지연율',
+      val: fmtPct(tot.avgDelay, 2),
+      detail: `<div class="text-[11px] text-slate-400 mt-1.5">용차 비중 ${fmtPct(tot.spotRatio, 1)}</div>`,
+      cls: tot.avgDelay > 3 ? 'text-rose-600' : tot.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600'
+    },
+    {
+      label: '평균 간선막차 / 출차',
+      val: `${tot.avgTrunk.formatted} / ${tot.avgDep.formatted}`,
+      detail: `<div class="text-[11px] text-slate-400 mt-1.5">차량 생산성 ${tot.productivity.toFixed(1)} BOX</div>`,
+      cls: 'text-sky-700'
+    }
   ]
     .map(
       (c) => `
     <div class="card p-4">
       <div class="text-[11px] font-bold text-slate-500">${c.label}</div>
       <div class="text-base sm:text-lg font-extrabold ${c.cls} mt-1 tabular-nums truncate">${c.val}</div>
-      <div class="text-[11px] text-slate-400 mt-1">${c.sub}</div>
+      ${c.detail}
     </div>
   `
     )
@@ -192,8 +223,14 @@ function renderOverviewTab() {
         <td class="py-2.5 px-2.5 font-extrabold text-brand-700">${fmtNum(mi.contract)}원</td>
         <td class="py-2.5 px-2.5 font-semibold text-slate-700">${mi.label}</td>
         <td class="py-2.5 px-2.5 font-extrabold text-emerald-700">${mi.marginWon.toFixed(1)}원 (${mi.marginPct.toFixed(2)}%)</td>
-        <td class="py-2.5 px-3 font-bold">${fmtWonFull(m.totalRev)}</td>
-        <td class="py-2.5 px-3 font-extrabold text-brand-700">${fmtWonFull(m.netProfit)}</td>
+        <td class="py-2.5 px-3">
+          <div class="font-extrabold text-slate-900">${fmtWonFull(m.totalRev)}</div>
+          <div class="text-[10px] text-slate-400">물류 ${fmtWonShort(m.logisticsRev)} · <span class="text-brand-600 font-semibold">임대 ${fmtWonShort(m.rentalRev)}</span></div>
+        </td>
+        <td class="py-2.5 px-3">
+          <div class="font-extrabold text-brand-700">${fmtWonFull(m.netProfit)}</div>
+          <div class="text-[10px] text-slate-400">물류마진 ${fmtWonShort(m.logisticsMargin)} · <span class="text-brand-600 font-semibold">임대 ${fmtWonShort(m.rentalRev)}</span></div>
+        </td>
         <td class="py-2.5 px-2.5 font-bold">${fmtNum(m.totalBox)}</td>
         <td class="py-2.5 px-2">${m.productivity.toFixed(1)}</td>
         <td class="py-2.5 px-2">${fmtPct(m.spotRatio, 1)}</td>
@@ -268,99 +305,112 @@ function renderMonthlyTab() {
   }
 
   const cfg = cName === 'ALL' ? null : getCenterCfg(cName);
-  const marginDesc = cfg ? `${calcBoxMargin(cfg).label} + 임대수익` : '센터별 하불기준 + 임대수익';
+  const marginDesc = cfg ? `${calcBoxMargin(cfg).label}` : '센터별 하불기준';
 
   const cards = [
-    { key: 'totalRev', title: '총 정산 매출액', val: fmtWonFull(m.totalRev), sub: `${fmtWonShort(m.totalRev)} (물류+임대)`, badge: pm ? yoyBadgeHtml(m.totalRev, pm.totalRev) : '', valCls: 'text-slate-900' },
-    { key: 'netProfit', title: '영업 순이익', val: fmtWonFull(m.netProfit), sub: `${fmtWonShort(m.netProfit)} · ${marginDesc}`, badge: pm ? yoyBadgeHtml(m.netProfit, pm.netProfit) : '', valCls: 'text-brand-700' },
-    { key: 'totalBox', title: '누적 물동량 (BOX)', val: `${fmtNum(m.totalBox)} BOX`, sub: `일평균 ${fmtNum(m.days ? m.totalBox / m.days : 0)} BOX (${m.days}일)`, badge: pm ? yoyBadgeHtml(m.totalBox, pm.totalBox) : '', valCls: 'text-slate-900' },
-    { key: 'productivity', title: '차량당 생산성 · 점착', val: `${m.productivity.toFixed(1)} BOX`, sub: `점착/BOX ${m.boxPerHH.toFixed(2)} · 총가구 ${fmtNum(m.totalHH)}`, badge: pm ? yoyBadgeHtml(m.productivity, pm.productivity) : '', valCls: 'text-sky-700' },
-    { key: 'spotRatio', title: '용차 의존도', val: fmtPct(m.spotRatio, 1), sub: `지입 ${fmtNum(m.jiip)} / 직영 ${fmtNum(m.direct)} / 용차 ${fmtNum(m.spot)}`, badge: pm ? yoyBadgeHtml(m.spotRatio, pm.spotRatio, true) : '', valCls: m.spotRatio > 20 ? 'text-amber-600' : 'text-slate-900' },
-    { key: 'singleTripRatio', title: '단회 운행율', val: fmtPct(m.singleTripRatio, 1), sub: `1차 ${fmtNum(m.r1Single)} · 2차 ${fmtNum(m.r2Single)} · 3차 ${fmtNum(m.r3Single)}`, badge: '', valCls: 'text-indigo-700' },
-    { key: 'avgDelay', title: '평균 지연배송율', val: fmtPct(m.avgDelay, 2), sub: m.avgDelay > 3 ? '🔴 위험 (>3%)' : m.avgDelay > 1 ? '🟠 주의 (>1%)' : '🟢 안정 (≤1%)', badge: pm ? yoyBadgeHtml(m.avgDelay, pm.avgDelay, true) : '', valCls: m.avgDelay > 3 ? 'text-rose-600' : m.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600' },
-    { key: 'avgTime', title: '평균 간선막차 / 출차', val: `${m.avgTrunk.formatted} / ${m.avgDep.formatted}`, sub: '기간 내 입차·최종출차 평균 시각', badge: '', valCls: 'text-slate-900' }
+    {
+      key: 'totalRev',
+      title: '총 정산 매출액',
+      val: fmtWonFull(m.totalRev),
+      detailHtml: `
+        <div class="mt-2 pt-1.5 border-t border-slate-100 space-y-0.5 text-[11px] tabular-nums">
+          <div class="flex items-center justify-between text-slate-500"><span>물류 매출</span><span class="font-bold text-slate-700">${fmtWonFull(m.logisticsRev)}</span></div>
+          <div class="flex items-center justify-between text-brand-600"><span>임대·지입 수익</span><span class="font-bold">${fmtWonFull(m.rentalRev)}</span></div>
+        </div>`,
+      badge: pm ? yoyBadgeHtml(m.totalRev, pm.totalRev) : '',
+      valCls: 'text-slate-900'
+    },
+    {
+      key: 'netProfit',
+      title: '영업 순이익',
+      val: fmtWonFull(m.netProfit),
+      detailHtml: `
+        <div class="mt-2 pt-1.5 border-t border-slate-100 space-y-0.5 text-[11px] tabular-nums">
+          <div class="flex items-center justify-between text-slate-500"><span>물류 마진 (${marginDesc})</span><span class="font-bold text-emerald-700">${fmtWonFull(m.logisticsMargin)}</span></div>
+          <div class="flex items-center justify-between text-brand-600"><span>임대·지입 수익</span><span class="font-bold">${fmtWonFull(m.rentalRev)}</span></div>
+        </div>`,
+      badge: pm ? yoyBadgeHtml(m.netProfit, pm.netProfit) : '',
+      valCls: 'text-brand-700'
+    },
+    {
+      key: 'totalBox',
+      title: '누적 물동량 (BOX)',
+      val: `${fmtNum(m.totalBox)} BOX`,
+      detailHtml: `<div class="text-[11px] text-slate-400 mt-1.5 truncate">일평균 ${fmtNum(m.days ? m.totalBox / m.days : 0)} BOX (${m.days}일)</div>`,
+      badge: pm ? yoyBadgeHtml(m.totalBox, pm.totalBox) : '',
+      valCls: 'text-slate-900'
+    },
+    {
+      key: 'productivity',
+      title: '차량당 생산성 · 점착',
+      val: `${m.productivity.toFixed(1)} BOX`,
+      detailHtml: `<div class="text-[11px] text-slate-400 mt-1.5 truncate">점착/BOX ${m.boxPerHH.toFixed(2)} · 총가구 ${fmtNum(m.totalHH)}</div>`,
+      badge: pm ? yoyBadgeHtml(m.productivity, pm.productivity) : '',
+      valCls: 'text-sky-700'
+    },
+    {
+      key: 'spotRatio',
+      title: '용차 의존도',
+      val: fmtPct(m.spotRatio, 1),
+      detailHtml: `<div class="text-[11px] text-slate-400 mt-1.5 truncate">지입 ${fmtNum(m.jiip)} / 직영 ${fmtNum(m.direct)} / 용차 ${fmtNum(m.spot)}</div>`,
+      badge: pm ? yoyBadgeHtml(m.spotRatio, pm.spotRatio, true) : '',
+      valCls: m.spotRatio > 20 ? 'text-amber-600' : 'text-slate-900'
+    },
+    {
+      key: 'singleTripRatio',
+      title: '단회 운행율',
+      val: fmtPct(m.singleTripRatio, 1),
+      detailHtml: `<div class="text-[11px] text-slate-400 mt-1.5 truncate">1차 ${fmtNum(m.r1Single)} · 2차 ${fmtNum(m.r2Single)} · 3차 ${fmtNum(m.r3Single)}</div>`,
+      badge: '',
+      valCls: 'text-indigo-700'
+    },
+    {
+      key: 'avgDelay',
+      title: '평균 지연배송율',
+      val: fmtPct(m.avgDelay, 2),
+      detailHtml: `<div class="text-[11px] text-slate-400 mt-1.5 truncate">${m.avgDelay > 3 ? '🔴 위험 (>3%)' : m.avgDelay > 1 ? '🟠 주의 (>1%)' : '🟢 안정 (≤1%)'}</div>`,
+      badge: pm ? yoyBadgeHtml(m.avgDelay, pm.avgDelay, true) : '',
+      valCls: m.avgDelay > 3 ? 'text-rose-600' : m.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600'
+    },
+    {
+      key: 'avgTime',
+      title: '평균 간선막차 / 출차',
+      val: `${m.avgTrunk.formatted} / ${m.avgDep.formatted}`,
+      detailHtml: `<div class="text-[11px] text-slate-400 mt-1.5 truncate">기간 내 입차·최종출차 평균 시각</div>`,
+      badge: '',
+      valCls: 'text-slate-900'
+    }
   ];
 
   $('monthly-kpi-grid').innerHTML = cards
     .map(
       (c) => `
-    <button type="button" onclick="openDrilldown('${c.key}', '${escapeAttr(c.title)}')" class="kpi-card card p-4 text-left w-full">
-      <div class="flex items-center justify-between gap-1.5">
-        <span class="text-[11px] font-bold text-slate-500">${c.title}</span>
-        ${c.badge}
+    <button type="button" onclick="openDrilldown('${c.key}', '${escapeAttr(c.title)}')" class="kpi-card card p-4 text-left w-full flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold text-slate-500">${c.title}</span>
+          ${c.badge}
+        </div>
+        <div class="text-lg sm:text-xl font-extrabold ${c.valCls} mt-1.5 tabular-nums truncate">${c.val}</div>
       </div>
-      <div class="text-lg sm:text-xl font-extrabold ${c.valCls} mt-1.5 tabular-nums truncate">${c.val}</div>
-      <div class="text-[11px] text-slate-400 mt-1 truncate">${c.sub}</div>
+      ${c.detailHtml}
     </button>
   `
     )
     .join('');
-
-  // 물동량·생산성 트렌드 차트
-  const isAllM = mm === 'ALL';
-  const bucket = {};
-  dailyRows.forEach((r) => {
-    const k = isAllM ? String(r.운영일자).slice(0, 7) : String(r.운영일자).slice(5);
-    if (!bucket[k]) bucket[k] = [];
-    bucket[k].push(r);
-  });
-  const keys = Object.keys(bucket).sort();
-  const volArr = keys.map((k) => bucket[k].reduce((s, r) => s + (Number(r.총BOX) || 0), 0));
-  const prodArr = keys.map((k) => Number(aggregateMetrics(bucket[k], []).productivity.toFixed(1)));
-
-  destroyChart('monthlyVol');
-  STATE.charts.monthlyVol = new Chart($('chart-monthly-vol'), {
-    data: {
-      labels: keys,
-      datasets: [
-        { type: 'bar', label: '물동량(BOX)', data: volArr, backgroundColor: 'rgba(124,58,237,0.75)', borderRadius: 5, yAxisID: 'y' },
-        { type: 'line', label: '생산성(BOX/대)', data: prodArr, borderColor: '#0EA5E9', backgroundColor: '#0EA5E9', tension: 0.3, yAxisID: 'y1' }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { position: 'bottom' } },
-      scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } }
-    }
-  });
-
-  // 차량 투입 구조 도넛
-  destroyChart('monthlyFleet');
-  STATE.charts.monthlyFleet = new Chart($('chart-monthly-fleet'), {
-    type: 'doughnut',
-    data: {
-      labels: ['지입차', '직영', '용차'],
-      datasets: [{ data: [m.jiip, m.direct, m.spot], backgroundColor: ['#5F0080', '#0EA5E9', '#F59E0B'] }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
-  });
-
-  // 활성 회차별 비중 차트
-  const activeRounds = cfg ? cfg.activeRounds : [1, 2, 3];
-  $('monthly-round-sub').textContent = `활성 회차: ${activeRounds.map((r) => r + '차').join(', ')}`;
-  destroyChart('monthlyRounds');
-  STATE.charts.monthlyRounds = new Chart($('chart-monthly-rounds'), {
-    type: 'bar',
-    data: {
-      labels: activeRounds.map((r) => `${r}회차`),
-      datasets: [
-        { label: '누적 가구수', data: activeRounds.map((r) => m[`r${r}HH`]), backgroundColor: '#7C3AED', borderRadius: 6 },
-        { label: '누적 배차(대)', data: activeRounds.map((r) => m[`r${r}Veh`]), backgroundColor: '#38BDF8', borderRadius: 6 }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
-  });
-
-  renderMonthlyDailyLedger(dailyRows, activeRounds);
+  renderMonthlyDailyLedger(dailyRows, rentalRows, activeRounds);
 }
 
-// 월별 리포트 맨 아래 일별 운영 상세 기록 대장 (1일~말일 오름차순 · 사진 컬럼 순서)
-function renderMonthlyDailyLedger(dailyRows, activeRounds) {
-  const mmLabel = STATE.selectedMonth === 'ALL' ? `${STATE.selectedYear === 'ALL' ? '전체' : STATE.selectedYear + '년 전체'}` : `${Number(STATE.selectedMonth)}월`;
-  $('monthly-daily-title').textContent = `${mmLabel} 일별 운영 상세 기록 대장`;
+// 월별 리포트 맨 아래 대장: [전체] 선택 시 월별 요약 대장 / 개별 월 선택 시 일별 운영 상세 기록 대장
+function renderMonthlyDailyLedger(dailyRows, rentalRows, activeRounds) {
+  const isAllMonth = STATE.selectedMonth === 'ALL';
+  const yrLabel = STATE.selectedYear === 'ALL' ? '전체 연도' : `${STATE.selectedYear}년`;
+  const mmLabel = isAllMonth ? `${yrLabel} 월별` : `${Number(STATE.selectedMonth)}월 일별`;
+  $('monthly-daily-title').textContent = isAllMonth
+    ? `${yrLabel} 월별 운영 요약 대장`
+    : `${Number(STATE.selectedMonth)}월 일별 운영 상세 기록 대장`;
 
-  const showCenterCol = STATE.selectedCenter === 'ALL';
+  const showCenterCol = !isAllMonth && STATE.selectedCenter === 'ALL';
   const roundTh = activeRounds
     .map((r) => `<th class="py-3 px-2">${r}차 가구</th><th class="py-3 px-2">${r}차 배차</th><th class="py-3 px-2 text-brand-600">${r}차 단회</th>`)
     .join('');
@@ -382,14 +432,135 @@ function renderMonthlyDailyLedger(dailyRows, activeRounds) {
       <th class="py-3 px-2.5 text-rose-600">지연배송율</th>
       <th class="py-3 px-2 text-brand-700">점착/BOX</th>
       <th class="py-3 px-3 text-emerald-700">매출액(원)</th>
-      <th class="py-3 px-2 text-brand-700">AI 진단</th>
+      <th class="py-3 px-2 text-brand-700">${isAllMonth ? '상세' : 'AI 진단'}</th>
     </tr>
   `;
 
+  // --------------------------------------------------------------------------
+  // 모드 A: [전체] 선택 시 — 1월 요약 ~ 12월 요약 테이블 (합계 + 일평균 + 물류/임대 분리)
+  // --------------------------------------------------------------------------
+  if (isAllMonth) {
+    const ymMap = new Map();
+    dailyRows.forEach((r) => {
+      const ym = String(r.운영일자 || '').slice(0, 7);
+      if (!ym) return;
+      if (!ymMap.has(ym)) ymMap.set(ym, { daily: [], rental: [] });
+      ymMap.get(ym).daily.push(r);
+    });
+    (rentalRows || []).forEach((r) => {
+      const ym = String(r.귀속월 || '').slice(0, 7);
+      if (!ym) return;
+      if (!ymMap.has(ym)) ymMap.set(ym, { daily: [], rental: [] });
+      ymMap.get(ym).rental.push(r);
+    });
+
+    const yms = Array.from(ymMap.keys()).sort();
+    if (!yms.length) {
+      const cols = 15 + activeRounds.length * 3;
+      $('monthly-daily-tbody').innerHTML = `<tr><td colspan="${cols}" class="py-10 text-slate-400">선택한 연도의 운영 기록이 없습니다.</td></tr>`;
+      $('monthly-daily-tfoot').innerHTML = '';
+      return;
+    }
+
+    const sumAvgCell = (sumVal, days, decimals = 0, textCls = 'text-slate-900') => {
+      const avg = days > 0 ? sumVal / days : 0;
+      const avgStr = decimals > 0 ? avg.toFixed(decimals) : fmtNum(avg);
+      return `<div class="font-extrabold ${textCls}">${fmtNum(sumVal)}</div><div class="text-[10px] text-slate-400 font-medium mt-0.5">평균 ${avgStr}</div>`;
+    };
+
+    $('monthly-daily-tbody').innerHTML = yms
+      .map((ym) => {
+        const grp = ymMap.get(ym);
+        const agg = aggregateMetrics(grp.daily, grp.rental);
+        const dCnt = agg.days;
+        const mm = ym.slice(5, 7);
+        const rowTitle = STATE.selectedYear === 'ALL' ? `${ym.slice(0, 4)}년 ${Number(mm)}월 요약` : `${Number(mm)}월 요약`;
+
+        const rTds = activeRounds
+          .map(
+            (n) => `
+          <td class="py-3 px-2">${sumAvgCell(agg[`r${n}HH`], dCnt, 0, 'text-slate-800')}</td>
+          <td class="py-3 px-2">${sumAvgCell(agg[`r${n}Veh`], dCnt, 1, 'text-slate-800')}</td>
+          <td class="py-3 px-2">${sumAvgCell(agg[`r${n}Single`], dCnt, 1, 'text-brand-600')}</td>
+        `
+          )
+          .join('');
+
+        return `
+          <tr class="hover:bg-brand-50/30">
+            <td class="py-3 px-3">
+              <button type="button" onclick="selectMonthFilter('${mm}')" class="font-extrabold text-slate-900 hover:text-brand-700 hover:underline">${rowTitle}</button>
+              <div class="text-[10px] text-slate-400">${dCnt}일 가동</div>
+            </td>
+            <td class="py-3 px-2.5">${sumAvgCell(agg.totalBox, dCnt, 0, 'text-slate-900')}</td>
+            <td class="py-3 px-2.5">${sumAvgCell(agg.totalHH, dCnt, 0, 'text-slate-800')}</td>
+            <td class="py-3 px-2">${sumAvgCell(agg.totalVeh, dCnt, 0, 'text-blue-600')}</td>
+            <td class="py-3 px-2">${sumAvgCell(agg.jiip, dCnt, 0, 'text-slate-800')}</td>
+            <td class="py-3 px-2">${sumAvgCell(agg.direct, dCnt, 0, 'text-slate-700')}</td>
+            <td class="py-3 px-2">${sumAvgCell(agg.spot, dCnt, 0, 'text-amber-600')}</td>
+            <td class="py-3 px-2 font-extrabold text-sky-600">${agg.productivity.toFixed(1)}</td>
+            ${rTds}
+            <td class="py-3 px-2.5 font-semibold text-slate-700">${agg.avgTrunk.formatted}</td>
+            <td class="py-3 px-2.5 font-semibold text-slate-700">${agg.avgDep.formatted}</td>
+            <td class="py-3 px-2.5 font-extrabold ${agg.avgDelay > 3 ? 'text-rose-600' : agg.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600'}">${agg.avgDelay.toFixed(2)}%</td>
+            <td class="py-3 px-2 font-extrabold text-brand-700">${agg.boxPerHH.toFixed(2)}</td>
+            <td class="py-3 px-3">
+              <div class="font-extrabold text-emerald-600">${fmtNum(agg.totalRev)}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">물류: ${fmtNum(agg.logisticsRev)}</div>
+              <div class="text-[10px] text-brand-600 font-semibold">임대: ${fmtNum(agg.rentalRev)}</div>
+            </td>
+            <td class="py-3 px-2">
+              <button type="button" onclick="selectMonthFilter('${mm}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-brand-700 text-slate-700 hover:text-white font-bold text-[10px] transition">일별보기</button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const tot = aggregateMetrics(dailyRows, rentalRows);
+    const rFoot = activeRounds
+      .map(
+        (n) => `
+      <td class="py-3 px-2">${sumAvgCell(tot[`r${n}HH`], tot.days, 0, 'text-slate-900')}</td>
+      <td class="py-3 px-2">${sumAvgCell(tot[`r${n}Veh`], tot.days, 1, 'text-slate-900')}</td>
+      <td class="py-3 px-2">${sumAvgCell(tot[`r${n}Single`], tot.days, 1, 'text-brand-700')}</td>
+    `
+      )
+      .join('');
+
+    $('monthly-daily-tfoot').innerHTML = `
+      <tr class="bg-brand-50/70 border-t-2 border-brand-200 font-extrabold text-slate-900">
+        <td class="py-3 px-3 text-brand-800">연간 합계/평균<div class="text-[10px] text-brand-600 font-semibold">${tot.days}일</div></td>
+        <td class="py-3 px-2.5">${sumAvgCell(tot.totalBox, tot.days, 0, 'text-slate-900')}</td>
+        <td class="py-3 px-2.5">${sumAvgCell(tot.totalHH, tot.days, 0, 'text-slate-900')}</td>
+        <td class="py-3 px-2">${sumAvgCell(tot.totalVeh, tot.days, 0, 'text-blue-700')}</td>
+        <td class="py-3 px-2">${sumAvgCell(tot.jiip, tot.days, 0, 'text-slate-900')}</td>
+        <td class="py-3 px-2">${sumAvgCell(tot.direct, tot.days, 0, 'text-slate-900')}</td>
+        <td class="py-3 px-2">${sumAvgCell(tot.spot, tot.days, 0, 'text-amber-700')}</td>
+        <td class="py-3 px-2 text-sky-700">${tot.productivity.toFixed(1)}</td>
+        ${rFoot}
+        <td class="py-3 px-2.5 text-brand-700">${tot.avgTrunk.formatted}</td>
+        <td class="py-3 px-2.5 text-brand-700">${tot.avgDep.formatted}</td>
+        <td class="py-3 px-2.5 ${tot.avgDelay > 3 ? 'text-rose-600' : tot.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-700'}">${tot.avgDelay.toFixed(2)}%</td>
+        <td class="py-3 px-2 text-brand-700">${tot.boxPerHH.toFixed(2)}</td>
+        <td class="py-3 px-3">
+          <div class="text-emerald-700">${fmtNum(tot.totalRev)}</div>
+          <div class="text-[10px] text-slate-500 font-semibold mt-0.5">물류: ${fmtNum(tot.logisticsRev)}</div>
+          <div class="text-[10px] text-brand-700 font-bold">임대: ${fmtNum(tot.rentalRev)}</div>
+        </td>
+        <td class="py-3 px-2">-</td>
+      </tr>
+    `;
+    return;
+  }
+
+  // --------------------------------------------------------------------------
+  // 모드 B: 개별 월(1월~12월) 선택 시 — 1일~말일 오름차순 일별 운영 상세 기록 대장
+  // --------------------------------------------------------------------------
   const sorted = [...dailyRows].sort((a, b) => String(a.운영일자).localeCompare(String(b.운영일자)));
   if (!sorted.length) {
     const cols = 15 + activeRounds.length * 3 + (showCenterCol ? 1 : 0);
-    $('monthly-daily-tbody').innerHTML = `<tr><td colspan="${cols}" class="py-10 text-slate-400">선택한 기간의 일별 기록이 없습니다.</td></tr>`;
+    $('monthly-daily-tbody').innerHTML = `<tr><td colspan="${cols}" class="py-10 text-slate-400">선택한 월의 일별 기록이 없습니다.</td></tr>`;
     $('monthly-daily-tfoot').innerHTML = '';
     return;
   }
@@ -440,7 +611,7 @@ function renderMonthlyDailyLedger(dailyRows, activeRounds) {
     })
     .join('');
 
-  const agg = aggregateMetrics(sorted, []);
+  const agg = aggregateMetrics(sorted, rentalRows);
   const rFoot = activeRounds
     .map(
       (n) => `
@@ -467,7 +638,11 @@ function renderMonthlyDailyLedger(dailyRows, activeRounds) {
       <td class="py-3 px-2.5 text-brand-700">${agg.avgDep.formatted}</td>
       <td class="py-3 px-2.5 ${agg.avgDelay > 3 ? 'text-rose-600' : agg.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-700'}">${agg.avgDelay.toFixed(2)}%</td>
       <td class="py-3 px-2 text-brand-700">${agg.boxPerHH.toFixed(2)}</td>
-      <td class="py-3 px-3 text-emerald-700">${fmtNum(agg.logisticsRev)}</td>
+      <td class="py-3 px-3">
+        <div class="text-emerald-700">${fmtNum(agg.totalRev)}</div>
+        <div class="text-[10px] text-slate-500 font-semibold mt-0.5">물류: ${fmtNum(agg.logisticsRev)}</div>
+        <div class="text-[10px] text-brand-700 font-bold">임대: ${fmtNum(agg.rentalRev)}</div>
+      </td>
       <td class="py-3 px-2">-</td>
     </tr>
   `;
@@ -476,123 +651,96 @@ function renderMonthlyDailyLedger(dailyRows, activeRounds) {
 // ============================================================================
 // 4. TAB 3: 전년도 비교 (YoY)
 // ============================================================================
+// 5. TAB 4: 주별 KPI 추이 (토요일 시작 ~ 금요일 마감 7일 고정 단위)
+// ============================================================================
 
-function renderYoYTab() {
-  const cName = STATE.selectedCenter;
-  const bYr = STATE.yoyBaseYear;
-  const cYr = STATE.yoyCompYear;
-  const matchedOnly = STATE.yoyMode === 'MATCHED';
+function renderWeeklyTab() {
+  // 월 경계에서 3일·4일로 쪼개지지 않도록, 먼저 선택 센터의 전체 실적을 토~금 7일 단위로 그룹화
+  const allCenterRows = getFilteredDaily(STATE.selectedCenter, 'ALL', 'ALL');
+  const map = new Map();
+  allCenterRows.forEach((r) => {
+    const w = getKoreanMonthWeek(r.운영일자);
+    if (!map.has(w.key)) {
+      map.set(w.key, { info: w, rows: [] });
+    }
+    map.get(w.key).rows.push(r);
+  });
 
-  const bDailyAll = getFilteredDaily(cName, bYr, 'ALL');
-  const activeMonths = new Set(bDailyAll.map((r) => String(r.운영일자).slice(5, 7)));
+  // 연도·월 필터를 '7일 주(Week)' 단위로 적용
+  const weeks = Array.from(map.values())
+    .filter(({ info, rows }) => {
+      const hasNextYearRows = rows.some((r) => String(r.운영일자).startsWith(info.refYear));
+      const isTrailingYearEndWeek =
+        STATE.selectedYear !== 'ALL' &&
+        info.satYear === STATE.selectedYear &&
+        info.refYear !== STATE.selectedYear &&
+        !hasNextYearRows;
 
-  const filterByMode = (arr, isRental) => {
-    if (!matchedOnly || !activeMonths.size) return arr;
-    return arr.filter((r) => activeMonths.has(String(isRental ? r.귀속월 : r.운영일자).slice(5, 7)));
-  };
+      if (STATE.selectedYear !== 'ALL') {
+        if (info.refYear !== STATE.selectedYear && !isTrailingYearEndWeek) return false;
+      }
+      if (STATE.weeklyMonth !== 'ALL') {
+        if (isTrailingYearEndWeek) {
+          if (STATE.weeklyMonth !== '12') return false;
+        } else if (info.refMonth !== STATE.weeklyMonth) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => a.info.key.localeCompare(b.info.key))
+    .map(({ info, rows }) => ({
+      key: info.key,
+      label: info.label,
+      m: aggregateMetrics(rows, [])
+    }));
 
-  const bM = aggregateMetrics(bDailyAll, filterByMode(getFilteredRentals(cName, bYr, 'ALL'), true));
-  const cM = aggregateMetrics(
-    filterByMode(getFilteredDaily(cName, cYr, 'ALL'), false),
-    filterByMode(getFilteredRentals(cName, cYr, 'ALL'), true)
-  );
-
-  const diffTxt = (cur, prev, invert = false) => {
-    if (!prev) return '<span class="text-slate-400">비교 데이터 없음</span>';
-    const p = ((cur - prev) / Math.abs(prev)) * 100;
-    const good = invert ? p <= 0 : p >= 0;
-    return `<span class="font-extrabold ${good ? 'text-emerald-600' : 'text-rose-600'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</span>`;
-  };
-
-  $('yoy-kpi-grid').innerHTML = [
-    { label: `총 매출 (${bYr} vs ${cYr})`, val: fmtWonFull(bM.totalRev), sub: `${cYr}년 ${fmtWonShort(cM.totalRev)} · ${diffTxt(bM.totalRev, cM.totalRev)}` },
-    { label: '영업 순이익', val: fmtWonFull(bM.netProfit), sub: `${cYr}년 ${fmtWonShort(cM.netProfit)} · ${diffTxt(bM.netProfit, cM.netProfit)}` },
-    { label: '누적 물동량', val: `${fmtNum(bM.totalBox)} BOX`, sub: `${cYr}년 ${fmtNum(cM.totalBox)} · ${diffTxt(bM.totalBox, cM.totalBox)}` },
-    { label: '평균 지연배송율', val: fmtPct(bM.avgDelay, 2), sub: `${cYr}년 ${fmtPct(cM.avgDelay, 2)} · ${diffTxt(bM.avgDelay, cM.avgDelay, true)}` },
-    { label: '평균 막차 / 출차', val: `${bM.avgTrunk.formatted} / ${bM.avgDep.formatted}`, sub: `${cYr}년 ${cM.avgTrunk.formatted} / ${cM.avgDep.formatted}` }
-  ]
-    .map(
-      (x) => `
-    <div class="card p-4">
-      <div class="text-[11px] font-bold text-slate-500">${x.label}</div>
-      <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums truncate">${x.val}</div>
-      <div class="text-[11px] text-slate-500 mt-1">${x.sub}</div>
-    </div>
-  `
-    )
-    .join('');
-
-  const mLabels = [];
-  const bBoxes = [];
-  const cBoxes = [];
-  let rowsHtml = '';
-
-  for (let i = 1; i <= 12; i++) {
-    const mm = String(i).padStart(2, '0');
-    const bm = aggregateMetrics(getFilteredDaily(cName, bYr, mm), getFilteredRentals(cName, bYr, mm));
-    const cm = aggregateMetrics(getFilteredDaily(cName, cYr, mm), getFilteredRentals(cName, cYr, mm));
-    mLabels.push(`${i}월`);
-    bBoxes.push(bm.totalBox);
-    cBoxes.push(cm.totalBox);
-
-    rowsHtml += `
-      <tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-3 font-extrabold text-slate-900">${i}월</td>
-        <td class="py-2.5 px-2.5 font-bold">${fmtNum(bm.totalBox)}</td>
-        <td class="py-2.5 px-2.5 text-slate-500">${fmtNum(cm.totalBox)}</td>
-        <td class="py-2.5 px-2.5">${diffTxt(bm.totalBox, cm.totalBox)}</td>
-        <td class="py-2.5 px-2.5 font-bold text-brand-700">${fmtWonShort(bm.netProfit)}</td>
-        <td class="py-2.5 px-2.5 text-slate-500">${fmtWonShort(cm.netProfit)}</td>
-        <td class="py-2.5 px-2.5">${diffTxt(bm.netProfit, cm.netProfit)}</td>
-        <td class="py-2.5 px-2.5 font-bold">${bm.days ? fmtPct(bm.avgDelay, 2) : '-'}</td>
-        <td class="py-2.5 px-2.5 text-slate-500">${cm.days ? fmtPct(cm.avgDelay, 2) : '-'}</td>
-        <td class="py-2.5 px-2.5">${bm.avgDep.formatted} / ${cm.avgDep.formatted}</td>
-      </tr>
-    `;
-  }
-
-  $('yoy-thead').innerHTML = `
-    <tr>
-      <th class="py-3 px-3">월</th>
-      <th class="py-3 px-2.5">${bYr} BOX</th>
-      <th class="py-3 px-2.5">${cYr} BOX</th>
-      <th class="py-3 px-2.5">물동량 증감</th>
-      <th class="py-3 px-2.5">${bYr} 순이익</th>
-      <th class="py-3 px-2.5">${cYr} 순이익</th>
-      <th class="py-3 px-2.5">순이익 증감</th>
-      <th class="py-3 px-2.5">${bYr} 지연율</th>
-      <th class="py-3 px-2.5">${cYr} 지연율</th>
-      <th class="py-3 px-2.5">평균 출차 (${bYr}/${cYr})</th>
-    </tr>
-  `;
-  $('yoy-tbody').innerHTML = rowsHtml;
-  $('yoy-tfoot').innerHTML = `
-    <tr class="bg-brand-50/70 font-extrabold border-t-2 border-brand-200">
-      <td class="py-3 px-3">합계/평균</td>
-      <td class="py-3 px-2.5">${fmtNum(bM.totalBox)}</td>
-      <td class="py-3 px-2.5">${fmtNum(cM.totalBox)}</td>
-      <td class="py-3 px-2.5">${diffTxt(bM.totalBox, cM.totalBox)}</td>
-      <td class="py-3 px-2.5 text-brand-700">${fmtWonShort(bM.netProfit)}</td>
-      <td class="py-3 px-2.5">${fmtWonShort(cM.netProfit)}</td>
-      <td class="py-3 px-2.5">${diffTxt(bM.netProfit, cM.netProfit)}</td>
-      <td class="py-3 px-2.5">${fmtPct(bM.avgDelay, 2)}</td>
-      <td class="py-3 px-2.5">${fmtPct(cM.avgDelay, 2)}</td>
-      <td class="py-3 px-2.5">${bM.avgDep.formatted} / ${cM.avgDep.formatted}</td>
-    </tr>
-  `;
-
-  destroyChart('yoyMonthly');
-  STATE.charts.yoyMonthly = new Chart($('chart-yoy-monthly'), {
-    type: 'bar',
+  destroyChart('weekly');
+  STATE.charts.weekly = new Chart($('chart-weekly'), {
     data: {
-      labels: mLabels,
+      labels: weeks.map((w) => w.label.replace(/^\d{4}년 /, '')),
       datasets: [
-        { label: `${bYr}년 물동량`, data: bBoxes, backgroundColor: '#5F0080', borderRadius: 5 },
-        { label: `${cYr}년 물동량`, data: cBoxes, backgroundColor: '#CBD5E1', borderRadius: 5 }
+        { type: 'bar', label: '누적 BOX', data: weeks.map((w) => w.m.totalBox), backgroundColor: 'rgba(124,58,237,0.75)', borderRadius: 5, yAxisID: 'y' },
+        { type: 'line', label: '평균 지연율(%)', data: weeks.map((w) => Number(w.m.avgDelay.toFixed(2))), borderColor: '#E11D48', backgroundColor: '#E11D48', tension: 0.3, yAxisID: 'y1' }
       ]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } }
+    }
   });
+
+  $('weekly-tbody').innerHTML = weeks.length
+    ? weeks
+        .map((w, idx) => {
+          const prev = idx > 0 ? weeks[idx - 1].m.totalBox : 0;
+          const wow = prev > 0 ? ((w.m.totalBox - prev) / prev) * 100 : null;
+          const wowHtml =
+            wow === null
+              ? '<span class="text-slate-400">-</span>'
+              : `<span class="font-bold ${wow >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${wow >= 0 ? '+' : ''}${wow.toFixed(1)}%</span>`;
+          const dailyAvgBox = w.m.days > 0 ? w.m.totalBox / w.m.days : 0;
+
+          return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 text-left font-bold text-slate-800">${escapeHtml(w.label)}</td>
+          <td class="py-2.5 px-2 font-semibold ${w.m.days === 7 ? 'text-slate-700' : 'text-amber-600'}">${w.m.days}일</td>
+          <td class="py-2.5 px-2.5 font-extrabold">${fmtNum(w.m.totalBox)}</td>
+          <td class="py-2.5 px-2.5 text-slate-600">${fmtNum(dailyAvgBox)}</td>
+          <td class="py-2.5 px-2.5">${wowHtml}</td>
+          <td class="py-2.5 px-2">${fmtNum(w.m.totalVeh)}</td>
+          <td class="py-2.5 px-2 font-bold text-sky-700">${w.m.productivity.toFixed(1)}</td>
+          <td class="py-2.5 px-2">${fmtPct(w.m.spotRatio, 1)}</td>
+          <td class="py-2.5 px-2">${w.m.avgTrunk.formatted} / ${w.m.avgDep.formatted}</td>
+          <td class="py-2.5 px-2.5 font-bold ${w.m.avgDelay > 3 ? 'text-rose-600' : w.m.avgDelay > 1 ? 'text-amber-600' : 'text-emerald-600'}">${fmtPct(w.m.avgDelay, 2)}</td>
+          <td class="py-2.5 px-3 font-extrabold text-emerald-700">${fmtWonFull(w.m.logisticsRev)}</td>
+        </tr>
+      `;
+        })
+        .join('')
+    : '<tr><td colspan="11" class="py-8 text-slate-400">조회된 주간 실적이 없습니다.</td></tr>';
 }
 
 // ============================================================================
